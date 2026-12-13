@@ -20,6 +20,8 @@ describe("letterFromKey", () => {
   });
   it("falls back to the physical key under an IME", () => {
     expect(letterFromKey({ key: "Process", code: "KeyJ" })).toBe("J");
+    expect(letterFromKey({ key: "ф", code: "KeyA" })).toBe("A");
+    expect(letterFromKey({ key: "ㄇ", code: "KeyA" })).toBe("A");
   });
 });
 

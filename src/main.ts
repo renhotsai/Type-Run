@@ -8,7 +8,7 @@ import { Renderer } from "./render";
 const map = createTestMap();
 const validation = validateMap(map);
 if (!validation.ok) {
-  console.error("Test map failed validation", validation.errors);
+  console.error("Map failed validation", validation.errors);
 }
 
 const game = new Game(map);
@@ -38,7 +38,7 @@ function updateHud(): void {
   stat.combo.textContent = String(game.player.combo);
   stat.best.textContent = String(game.player.bestCombo);
   stat.misses.textContent = String(game.stats.misses);
-  stat.cpm.textContent = ms > 0 ? String(Math.round(game.stats.moves / (ms / 60000))) : "0";
+  stat.cpm.textContent = ms >= 1000 ? String(Math.round(game.stats.moves / (ms / 60000))) : "0";
 }
 
 function showFinish(): void {
@@ -52,7 +52,6 @@ function showFinish(): void {
 
 function restart(): void {
   game.reset();
-  input.clear();
   finishEl.hidden = true;
   renderer.sync(true);
   updateHud();
@@ -66,7 +65,11 @@ const input = new LetterInput((letter) => {
   updateHud();
   if (result.kind === "move" && result.finished) showFinish();
 });
-input.attach(window);
+if (validation.ok) {
+  input.attach(window);
+} else {
+  document.querySelector(".help")!.textContent = "地圖驗證失敗，無法開始（詳見 console）。";
+}
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" || (e.key === "Enter" && game.finished)) {
@@ -82,5 +85,7 @@ function tick(): void {
 updateHud();
 requestAnimationFrame(tick);
 
-// Exposed for debugging in the browser console.
-(window as unknown as { typeRun: unknown }).typeRun = { game, map, validation };
+// Exposed for debugging in the browser console (dev server only).
+if (import.meta.env.DEV) {
+  (window as unknown as { typeRun: unknown }).typeRun = { game, map, validation };
+}

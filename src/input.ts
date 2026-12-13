@@ -17,12 +17,15 @@ export interface KeyLike {
   isComposing?: boolean;
 }
 
-/** A–Z from the key; falls back to the physical key when an IME reports "Process". */
+/**
+ * A–Z from the typed key (so Dvorak etc. work); when the layout or an IME
+ * doesn't produce a Latin letter (e.g. "Process", Cyrillic, Bopomofo), fall
+ * back to the physical key position.
+ */
 export function letterFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
   if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
   const m = /^Key([A-Z])$/.exec(e.code);
-  if (m && (e.key === "Process" || e.key === "Unidentified")) return m[1];
-  return null;
+  return m ? m[1] : null;
 }
 
 export class LetterInput {

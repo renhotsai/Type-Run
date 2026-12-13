@@ -1,4 +1,5 @@
 import type { Game, MoveResult } from "./game";
+import { isWalkable } from "./map";
 import type { Direction } from "./types";
 
 const TILE = 72;
@@ -34,7 +35,7 @@ export class Renderer {
     for (const tile of map.tiles) {
       const el = document.createElement("div");
       el.className = `tile ${tile.type}`;
-      if (tile.y === map.finish.y && tile.type !== "gap") el.classList.add("finish-line");
+      if (tile.y === map.finish.y && isWalkable(tile)) el.classList.add("finish-line");
       el.style.transform = this.tileTransform(tile.x, tile.y);
       el.innerHTML = `<span class="letter">${tile.letter}</span><span class="dir"></span>`;
       track.appendChild(el);

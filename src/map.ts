@@ -85,6 +85,11 @@ export function validateMap(map: GameMap): ValidationResult {
     return { ok: false, errors };
   }
 
+  if (map.start.y >= map.finish.y) {
+    errors.push("Start must be below the finish line");
+    return { ok: false, errors };
+  }
+
   for (const tile of map.tiles) {
     if (!isWalkable(tile)) continue;
     if (!/^[A-Z]$/.test(tile.letter)) errors.push(`Tile ${tile.id} has invalid letter "${tile.letter}"`);

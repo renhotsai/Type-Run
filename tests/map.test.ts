@@ -37,6 +37,11 @@ describe("validateMap", () => {
     expect(res.errors.some((e) => e.includes('both use "A"'))).toBe(true);
   });
 
+  it("flags a start on the finish line", () => {
+    const res = validateMap(parseMap(["ABCDE", "FGHIJ"], { x: 0, y: 1 }));
+    expect(res.errors).toContain("Start must be below the finish line");
+  });
+
   it("flags unreachable finish", () => {
     const res = validateMap(parseMap(["ABCDE", "#####", "FGHIJ"], { x: 0, y: 0 }));
     expect(res.errors).toContain("Finish line is not reachable from start");
