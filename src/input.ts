@@ -24,7 +24,7 @@ export interface KeyLike {
  */
 export function letterFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
   if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
-  const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^\p{L}$/u.test(e.key) && !/^[\x00-\x7F]$/.test(e.key));
+  const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^\p{L}$/u.test(e.key) && !/^\p{Script=Latin}$/u.test(e.key));
   if (!nonLatin) return null; // ASCII punctuation/digits are real input, not letters
   const m = /^Key([A-Z])$/.exec(e.code);
   return m ? m[1] : null;

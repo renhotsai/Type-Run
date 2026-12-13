@@ -27,6 +27,7 @@ describe("letterFromKey", () => {
     expect(letterFromKey({ key: "'", code: "KeyQ" })).toBeNull();
     expect(letterFromKey({ key: ",", code: "KeyM" })).toBeNull();
     expect(letterFromKey({ key: ";", code: "KeyZ" })).toBeNull();
+    expect(letterFromKey({ key: "ğ", code: "KeyE" })).toBeNull(); // Turkish F: non-ASCII Latin is a real letter key
   });
 });
 

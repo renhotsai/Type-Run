@@ -93,6 +93,7 @@ export function validateMap(map: GameMap): ValidationResult {
   for (const tile of map.tiles) {
     if (!isWalkable(tile)) continue;
     if (!/^[A-Z]$/.test(tile.letter)) errors.push(`Tile ${tile.id} has invalid letter "${tile.letter}"`);
+    if (tile.y === map.finish.y) continue; // run ends here, no next step
     const seen = new Map<string, Direction>();
     for (const t of getTargets(map, tile)) {
       const prev = seen.get(t.tile.letter);
