@@ -1,0 +1,58 @@
+// Data structures follow design doc v0.8 §9. Fields used by later phases
+// (obstacles, score, combo) are present so the generator and obstacle
+// system can plug in without reshaping the model.
+
+export type TileType = "normal" | "blocked" | "special" | "gap";
+
+export type ObstacleType = "low_barrier" | "high_barrier" | "small_obstacle" | "wall";
+
+export type SpecialAction = "none" | "jump" | "slide" | "step_over";
+
+export interface Obstacle {
+  type: ObstacleType;
+  action: SpecialAction;
+  enabled: boolean;
+}
+
+export interface FloorTile {
+  id: string;
+  x: number;
+  y: number;
+  /** A–Z for walkable tiles, "" for gap / blocked. */
+  letter: string;
+  type: TileType;
+  obstacle?: Obstacle;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export const MAP_WIDTH = 5;
+
+export interface GameMap {
+  seed: number;
+  width: typeof MAP_WIDTH;
+  length: number;
+  /** Row-major: tiles[y * width + x]. y = 0 is the start side, y grows forward. */
+  tiles: FloorTile[];
+  start: Point;
+  /** Reaching any walkable tile on finish.y (the finish line) completes the run. */
+  finish: Point;
+}
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  score: number;
+  combo: number;
+  bestCombo: number;
+}
+
+export type Direction = "left" | "forward" | "right";
+
+export interface Target {
+  direction: Direction;
+  tile: FloorTile;
+}
