@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TYPE RUN</title>
+  </head>
+  <body>
+    <main id="app">
+      <header class="hud">
+        <h1>TYPE RUN</h1>
+        <dl class="stats">
+          <div><dt>時間</dt><dd id="stat-time">0.00</dd></div>
+          <div><dt>前進</dt><dd id="stat-progress">0</dd></div>
+          <div><dt>Combo</dt><dd id="stat-combo">0</dd></div>
+          <div><dt>最佳</dt><dd id="stat-best">0</dd></div>
+          <div><dt>錯誤</dt><dd id="stat-misses">0</dd></div>
+          <div><dt>CPM</dt><dd id="stat-cpm">0</dd></div>
+        </dl>
+      </header>
+      <section class="viewport" id="viewport" aria-label="地圖">
+        <div class="track" id="track"></div>
+        <div class="finish-overlay" id="finish" hidden>
+          <p class="finish-title">完成！</p>
+          <p id="finish-detail"></p>
+          <p class="hint">按 Enter 重新開始</p>
+        </div>
+      </section>
+      <p class="help">輸入高亮地板上的字母移動：只能往前、左、右。Esc 重新開始。</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
