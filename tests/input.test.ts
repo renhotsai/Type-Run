@@ -23,6 +23,11 @@ describe("letterFromKey", () => {
     expect(letterFromKey({ key: "ф", code: "KeyA" })).toBe("A");
     expect(letterFromKey({ key: "ㄇ", code: "KeyA" })).toBe("A");
   });
+  it("does not turn ASCII punctuation on letter keys into letters (Dvorak/AZERTY)", () => {
+    expect(letterFromKey({ key: "'", code: "KeyQ" })).toBeNull();
+    expect(letterFromKey({ key: ",", code: "KeyM" })).toBeNull();
+    expect(letterFromKey({ key: ";", code: "KeyZ" })).toBeNull();
+  });
 });
 
 describe("LetterInput", () => {
@@ -61,6 +66,16 @@ describe("LetterInput", () => {
     const input = new LetterInput((l) => got.push(l));
     expect(input.keydown(key("r", { ctrlKey: true }))).toBe(false);
     expect(got).toEqual([]);
+  });
+
+  it("recovers when macOS swallows a keyup under Cmd", () => {
+    const got: string[] = [];
+    const input = new LetterInput((l) => got.push(l));
+    input.keydown(key("a"));
+    input.keydown({ ...key("Meta", { code: "MetaLeft" }), metaKey: true });
+    input.keyup({ key: "Meta", code: "MetaLeft" }); // A's keyup never arrives
+    input.keydown(key("a"));
+    expect(got).toEqual(["A", "A"]);
   });
 
   it("clears held keys on blur so a lost keyup can't swallow the next press", () => {

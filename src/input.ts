@@ -24,6 +24,8 @@ export interface KeyLike {
  */
 export function letterFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
   if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
+  const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^\p{L}$/u.test(e.key) && !/^[\x00-\x7F]$/.test(e.key));
+  if (!nonLatin) return null; // ASCII punctuation/digits are real input, not letters
   const m = /^Key([A-Z])$/.exec(e.code);
   return m ? m[1] : null;
 }
@@ -34,6 +36,8 @@ export class LetterInput {
   constructor(private onLetter: (letter: string) => void) {}
 
   keydown(e: KeyLike): boolean {
+    // macOS drops keyups for keys released while Cmd is held, so forget held keys.
+    if (e.key === "Meta" || e.metaKey) this.held.clear();
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const letter = letterFromKey(e);
     if (!letter) return false;
@@ -44,6 +48,10 @@ export class LetterInput {
   }
 
   keyup(e: Pick<KeyLike, "key" | "code">): void {
+    if (e.key === "Meta") {
+      this.held.clear();
+      return;
+    }
     const letter = letterFromKey(e);
     this.held.delete(e.code || letter || "");
   }
