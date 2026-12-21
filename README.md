@@ -6,7 +6,7 @@ Design doc: TYPE RUN 遊戲企劃書 v0.8. Phase 1 is the core movement prototyp
 
 ## Play
 
-Desktop browser with a physical keyboard only (no touch controls yet).
+**Play now: https://type-run-eight.vercel.app** (desktop browser with a physical keyboard only, no touch controls yet).
 
 The `main` branch deploys to Vercel automatically on every merge, and each pull request gets its own preview URL. Vercel runs the unit tests before every build, so a failing test blocks the deploy.
 
