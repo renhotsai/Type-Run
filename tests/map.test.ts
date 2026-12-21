@@ -1,11 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { getTargets, parseMap, validateMap } from "../src/map";
-import { createTestMap } from "../src/maps/testMap";
+import { getTargets, isWalkable, parseMap, validateMap } from "../src/map";
+import { createObstacleMap } from "../src/maps/obstacleMap";
 
-describe("test map", () => {
-  it("passes validation", () => {
-    const res = validateMap(createTestMap());
-    expect(res.errors).toEqual([]);
+describe("obstacle map", () => {
+  const map = createObstacleMap();
+  const rowsOf = (match: (t: (typeof map.tiles)[number]) => boolean) => map.tiles.filter(match).map((t) => t.y);
+
+  it("passes validation and is 40 rows long", () => {
+    expect(validateMap(map).errors).toEqual([]);
+    expect(map.length).toBe(40);
+  });
+
+  it("introduces blocked tiles, then holes, then barriers, and mixes them at the end", () => {
+    const blocked = rowsOf((t) => t.type === "blocked");
+    const traps = rowsOf((t) => t.type === "trap");
+    const barriers = rowsOf((t) => t.obstacle?.type === "high_barrier");
+    for (const rows of [blocked, traps, barriers]) {
+      expect(rows.length).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...rows)).toBeGreaterThanOrEqual(30);
+    }
+    expect(Math.min(...blocked)).toBeLessThan(10);
+    expect(Math.min(...traps)).toBeGreaterThanOrEqual(10);
+    expect(Math.min(...barriers)).toBeGreaterThanOrEqual(20);
+  });
+
+  it("never reuses a tile's letter on its next steps, so an extra tap can't move on", () => {
+    for (const tile of map.tiles.filter(isWalkable)) {
+      expect(getTargets(map, tile).map((t) => t.tile.letter)).not.toContain(tile.letter);
+    }
+  });
+});
+
+describe("parseMap", () => {
+  it("reads trap holes and high barriers, ignoring spaces", () => {
+    const map = parseMap(["A  Bo C2 #  .", "FGHIJ"], { x: 0, y: 0 });
+    expect(map.tiles.slice(5).map((t) => [t.letter, t.type])).toEqual([
+      ["A", "normal"],
+      ["B", "trap"],
+      ["C", "special"],
+      ["", "blocked"],
+      ["", "gap"],
+    ]);
+    expect(map.tiles[7].obstacle).toEqual({ type: "high_barrier", action: "jump", enabled: true });
+  });
+
+  it("rejects unknown cells and wrong widths", () => {
+    expect(() => parseMap(["ABCD?"], { x: 0, y: 0 })).toThrow("Unknown map cell");
+    expect(() => parseMap(["ABCDo"], { x: 0, y: 0 })).toThrow("width 4");
   });
 });
 
@@ -51,5 +92,12 @@ describe("validateMap", () => {
     // Column 0 at y=1 is reachable but its row segment cannot go forward.
     const res = validateMap(parseMap(["#BCDE", "F.HIJ", "KLMNO"], { x: 2, y: 0 }));
     expect(res.errors.some((e) => e.includes("0,1") && e.includes("dead end"))).toBe(true);
+  });
+
+  it("counts trap holes for letter uniqueness but not as a way through", () => {
+    const dup = validateMap(parseMap(["ABCDE", "FXoHXJ"], { x: 2, y: 0 }));
+    expect(dup.errors.some((e) => e.includes('both use "X"'))).toBe(true);
+    const wall = validateMap(parseMap(["ABCDE", "FoGoHoIoJo", "KLMNO"], { x: 2, y: 0 }));
+    expect(wall.errors).toContain("Finish line is not reachable from start");
   });
 });

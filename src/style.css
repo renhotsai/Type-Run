@@ -99,18 +99,126 @@ body {
   100% { box-shadow: none; }
 }
 
+.tile .letter { position: relative; z-index: 1; }
+
+/* Trap hole: a pit in the floor, with its letter down inside. */
+.tile.trap::before {
+  content: "";
+  position: absolute;
+  inset: 7px 4px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 65%, #000 45%, #0b0c12 70%, #1a1420 100%);
+  box-shadow: inset 0 7px 8px #000, 0 2px 0 rgb(255 255 255 / 0.12);
+}
+.tile.trap .letter { font-size: 24px; }
+.tile.trap.target .letter { color: var(--target-bg); }
+
+/* High barrier: a striped rail on two posts across the tile. */
+.tile.high_barrier::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 13px;
+  height: 11px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(-55deg, #e5484d 0 9px, #fff 9px 18px);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.5);
+}
+.tile.high_barrier::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 10px;
+  border: solid #aab2c8;
+  border-width: 0 5px;
+}
+.tile.high_barrier .letter { transform: translateY(-11px); }
+.tile.high_barrier:not(.target)::before { opacity: 0.6; }
+.tile.high_barrier.target::after { border-color: #3a3f52; }
+.tile .taps {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 15px;
+}
+/* First tap landed: the tile turns teal and its time bar drains. */
+.tile.armed { background: var(--current); }
+.tile.armed .dir {
+  inset: auto 0 0 0;
+  height: 6px;
+  color: transparent;
+  opacity: 1;
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+  background: #fff;
+  transform-origin: left;
+  z-index: 2;
+  animation: drain var(--jump-window) linear forwards;
+}
+@keyframes drain { to { transform: scaleX(0); } }
+.tile.jump-fail .letter,
+.tile.jump-fail .taps { animation: jump-fail 320ms ease-out; }
+.tile.jump-fail::before { animation: jump-fail 320ms ease-out; }
+.tile.jump-fail { animation: jump-fail-glow 320ms ease-out; }
+@keyframes jump-fail {
+  20%, 60% { translate: -5px 0; }
+  40%, 80% { translate: 5px 0; }
+}
+@keyframes jump-fail-glow {
+  0%, 60% { background: var(--miss); box-shadow: 0 0 0 5px rgb(255 93 115 / 0.5); }
+}
+
 .player {
-  border: 4px solid var(--current);
-  background: rgb(79 209 197 / 0.18);
   transition: transform 110ms ease-out;
   pointer-events: none;
+  z-index: 3;
 }
+.player-body {
+  height: 100%;
+  border: 4px solid var(--current);
+  border-radius: 10px;
+  background: rgb(79 209 197 / 0.18);
+}
+.player-body.hop { animation: hop 240ms ease-out; }
+@keyframes hop {
+  45% { transform: translateY(-26px) scale(1.12); background: rgb(79 209 197 / 0.5); }
+}
+/* Step onto the hole, drop in, then climb back out on the previous tile. */
+.player-body.fall { animation: fall 1000ms ease-in; }
+@keyframes fall {
+  15% { transform: translate(var(--dx), var(--dy)); background: rgb(79 209 197 / 0.5); }
+  50%, 60% { transform: translate(var(--dx), var(--dy)) rotate(140deg) scale(0); }
+  61% { transform: scale(0); }
+}
+
+.viewport.locked .tile { filter: grayscale(0.9) brightness(0.55); }
+.lock-badge {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 4;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--miss);
+  color: #14161d;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lock-badge[hidden] { display: none; }
 
 .viewport.instant .track,
 .viewport.instant .player { transition: none; }
 
 .finish-overlay {
   position: absolute;
+  z-index: 5;
   inset: 0;
   display: grid;
   place-content: center;

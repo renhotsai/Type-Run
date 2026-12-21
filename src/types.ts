@@ -2,7 +2,11 @@
 // (obstacles, score, combo) are present so the generator and obstacle
 // system can plug in without reshaping the model.
 
-export type TileType = "normal" | "blocked" | "special" | "gap";
+/**
+ * "trap" (a visible hole, issue #3) is not in the design doc: unlike "gap" it has
+ * a letter and can be typed, but the player falls and ends up back where they were.
+ */
+export type TileType = "normal" | "blocked" | "special" | "gap" | "trap";
 
 export type ObstacleType = "low_barrier" | "high_barrier" | "small_obstacle" | "wall";
 
@@ -18,7 +22,7 @@ export interface FloorTile {
   id: string;
   x: number;
   y: number;
-  /** A–Z for walkable tiles, "" for gap / blocked. */
+  /** A–Z for tiles that can be typed, "" for gap / blocked. */
   letter: string;
   type: TileType;
   obstacle?: Obstacle;

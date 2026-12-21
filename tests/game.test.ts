@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Game } from "../src/game";
+import { Game, JUMP_WINDOW_MS, TRAP_LOCK_MS } from "../src/game";
 import { parseMap } from "../src/map";
 
 const rows = ["VWXYZ", "PQRST", "KLMNO", "FGHIJ", "ABCDE"];
@@ -41,5 +41,77 @@ describe("Game", () => {
     expect(g.finished).toBe(true);
     expect(g.getTargets()).toEqual([]);
     expect(g.handleLetter("W")).toEqual({ kind: "ignored" });
+  });
+});
+
+describe("obstacles", () => {
+  // From H: left G is a hole, forward M is a barrier, right I is a normal tile.
+  const setup = () => {
+    const clock = { t: 0 };
+    const g = new Game(parseMap(["VWX2YZ", "KLM2NO", "FGoHIJ"], { x: 2, y: 0 }), () => clock.t);
+    return { g, clock, pos: () => [g.player.x, g.player.y] };
+  };
+
+  it("trap hole: puts the player back and locks typing for 3 s while the timer runs", () => {
+    const { g, clock, pos } = setup();
+    expect(g.handleLetter("G")).toMatchObject({ kind: "fall", tile: { letter: "G" } });
+    expect(pos()).toEqual([2, 0]);
+    expect(g.lockRemainingMs).toBe(TRAP_LOCK_MS);
+    clock.t = TRAP_LOCK_MS - 1;
+    expect(g.handleLetter("I")).toEqual({ kind: "ignored" });
+    expect(g.handleLetter("Z")).toEqual({ kind: "ignored" });
+    clock.t = TRAP_LOCK_MS;
+    expect(g.lockRemainingMs).toBe(0);
+    expect(g.handleLetter("I").kind).toBe("move");
+    expect(g.stats).toMatchObject({ falls: 1, misses: 0, moves: 1, startedAt: 0 });
+  });
+
+  it("restarting clears the lock and a pending jump", () => {
+    const { g } = setup();
+    g.handleLetter("G");
+    g.reset();
+    expect(g.lockRemainingMs).toBe(0);
+    g.handleLetter("M");
+    g.reset();
+    expect(g.pendingJump).toBeNull();
+    expect(g.stats).toMatchObject({ falls: 0, jumpFails: 0 });
+  });
+
+  it("high barrier: the second tap within the window jumps, as one move", () => {
+    const { g, clock, pos } = setup();
+    expect(g.handleLetter("M").kind).toBe("jump-start");
+    expect(pos()).toEqual([2, 0]);
+    clock.t = JUMP_WINDOW_MS;
+    expect(g.update()).toBeNull();
+    expect(g.handleLetter("M")).toMatchObject({ kind: "move", jumped: true, direction: "forward" });
+    expect(pos()).toEqual([2, 1]);
+    expect(g.stats).toMatchObject({ moves: 1, jumpFails: 0 });
+  });
+
+  it("high barrier: a wrong second key fails the jump and is not also a move or a miss", () => {
+    const { g, pos } = setup();
+    g.handleLetter("M");
+    expect(g.handleLetter("I")).toMatchObject({ kind: "jump-fail", reason: "wrong-key" });
+    expect(pos()).toEqual([2, 0]);
+    expect(g.stats).toMatchObject({ jumpFails: 1, misses: 0, moves: 0 });
+    expect(g.handleLetter("I").kind).toBe("move"); // no lock
+  });
+
+  it("high barrier: running out of time fails once and a late tap starts over", () => {
+    const { g, clock } = setup();
+    g.handleLetter("M");
+    clock.t = JUMP_WINDOW_MS + 1;
+    expect(g.update()).toMatchObject({ kind: "jump-fail", reason: "timeout" });
+    expect(g.update()).toBeNull();
+    expect(g.handleLetter("M").kind).toBe("jump-start");
+    clock.t += JUMP_WINDOW_MS + 1; // no update() before the next key
+    expect(g.handleLetter("M").kind).toBe("jump-start");
+    expect(g.stats.jumpFails).toBe(2);
+  });
+
+  it("can finish by jumping", () => {
+    const { g } = setup();
+    for (const l of "MMXX") g.handleLetter(l);
+    expect(g.finished).toBe(true);
   });
 });
