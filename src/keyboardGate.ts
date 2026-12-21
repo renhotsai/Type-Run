@@ -65,6 +65,7 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   function onKeydown(e: KeyboardEvent): void {
     if (gate.keydown(e)) {
       unlockCode = e.code;
+      win.addEventListener("blur", release); // only after unlocking
     } else if (gate.locked) {
       return;
     } else if (e.code !== unlockCode || e.key === "Meta" || e.metaKey) {
@@ -83,7 +84,6 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   root.classList.add("keyboard-locked");
   win.addEventListener("keydown", onKeydown, true);
   win.addEventListener("keyup", onKeyup, true);
-  win.addEventListener("blur", release);
 
   const label = copyButton.textContent;
   let resetTimer: number | undefined;
