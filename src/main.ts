@@ -1,6 +1,7 @@
 import "./style.css";
 import { Game } from "./game";
 import { LetterInput } from "./input";
+import { mountKeyboardGate } from "./keyboardGate";
 import { validateMap } from "./map";
 import { createTestMap } from "./maps/testMap";
 import { Renderer } from "./render";
@@ -13,6 +14,8 @@ if (!validation.ok) {
 
 const game = new Game(map);
 const $ = (id: string) => document.getElementById(id)!;
+// Registered first (capture phase) so the unlocking key never reaches the game.
+mountKeyboardGate(window, $("keyboard-gate"), $("keyboard-gate-copy") as HTMLButtonElement);
 const renderer = new Renderer(game, $("viewport"), $("track"));
 
 const stat = {

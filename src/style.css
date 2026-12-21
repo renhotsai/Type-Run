@@ -122,3 +122,32 @@ body {
 .finish-title { font-size: 36px; font-weight: 800; margin: 0; color: #7ee787; }
 .finish-overlay p { margin: 0; }
 .hint, .help { color: #8a93ab; font-size: 14px; }
+
+.keyboard-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+  text-align: center;
+  background: var(--bg);
+}
+.keyboard-gate[hidden] { display: none; }
+.keyboard-locked #app { display: none; }
+.keyboard-gate-icon { font-size: 56px; margin: 0; }
+.keyboard-gate h2 { margin: 0; font-size: 24px; max-width: 22ch; }
+.keyboard-gate p { margin: 0; color: #8a93ab; max-width: 32ch; line-height: 1.5; }
+.keyboard-gate button {
+  margin-top: 8px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--target-bg);
+  color: var(--target-fg);
+  font: 700 16px system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
