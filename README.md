@@ -4,6 +4,12 @@ A typing runner: type the single letter on the next floor tile to move one step 
 
 Design doc: TYPE RUN 遊戲企劃書 v0.8. Phase 1 is the core movement prototype on a hand-made test map.
 
+## Play
+
+Desktop browser with a physical keyboard only (no touch controls yet).
+
+The `main` branch deploys to Vercel automatically on every merge, and each pull request gets its own preview URL. Vercel runs the unit tests before every build, so a failing test blocks the deploy.
+
 ## Run
 
 ```sh
