@@ -51,19 +51,31 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   const gate = new KeyboardGate(isTouchPrimary(win.matchMedia?.bind(win)), () => {
     overlay.hidden = true;
     root.classList.remove("keyboard-locked");
-    win.removeEventListener("keydown", onKeydown, true);
   });
+  // The unlocking key is swallowed, so the game never marks it as held. Keep
+  // swallowing that key until its keyup, in case a platform sends auto-repeat
+  // keydowns without `repeat` set.
+  let unlockCode: string | null = null;
   function onKeydown(e: KeyboardEvent): void {
     if (gate.keydown(e)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      unlockCode = e.code;
+    } else if (gate.locked || e.code !== unlockCode) {
+      return;
     }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  function onKeyup(e: KeyboardEvent): void {
+    if (gate.locked || e.code !== unlockCode) return;
+    win.removeEventListener("keydown", onKeydown, true);
+    win.removeEventListener("keyup", onKeyup, true);
   }
   if (!gate.locked) return gate;
 
   overlay.hidden = false;
   root.classList.add("keyboard-locked");
   win.addEventListener("keydown", onKeydown, true);
+  win.addEventListener("keyup", onKeyup, true);
 
   const label = copyButton.textContent;
   let resetTimer: number | undefined;
