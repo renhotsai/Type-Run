@@ -54,21 +54,28 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   });
   // The unlocking key is swallowed, so the game never marks it as held. Keep
   // swallowing that key until its keyup, in case a platform sends auto-repeat
-  // keydowns without `repeat` set.
+  // keydowns without `repeat` set. Stop as soon as the held state may be stale
+  // (any other key, Meta, or focus loss), so a real later press is never eaten.
   let unlockCode: string | null = null;
+  function release(): void {
+    win.removeEventListener("keydown", onKeydown, true);
+    win.removeEventListener("keyup", onKeyup, true);
+    win.removeEventListener("blur", release);
+  }
   function onKeydown(e: KeyboardEvent): void {
     if (gate.keydown(e)) {
       unlockCode = e.code;
-    } else if (gate.locked || e.code !== unlockCode) {
+    } else if (gate.locked) {
+      return;
+    } else if (e.code !== unlockCode || e.key === "Meta" || e.metaKey) {
+      release();
       return;
     }
     e.preventDefault();
     e.stopImmediatePropagation();
   }
   function onKeyup(e: KeyboardEvent): void {
-    if (gate.locked || e.code !== unlockCode) return;
-    win.removeEventListener("keydown", onKeydown, true);
-    win.removeEventListener("keyup", onKeyup, true);
+    if (!gate.locked && (e.code === unlockCode || e.key === "Meta")) release();
   }
   if (!gate.locked) return gate;
 
@@ -76,6 +83,7 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   root.classList.add("keyboard-locked");
   win.addEventListener("keydown", onKeydown, true);
   win.addEventListener("keyup", onKeyup, true);
+  win.addEventListener("blur", release);
 
   const label = copyButton.textContent;
   let resetTimer: number | undefined;
