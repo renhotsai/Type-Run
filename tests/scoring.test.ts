@@ -112,7 +112,9 @@ describe("a timed run", () => {
     const { game, clock, forward } = lane(20, SCORE_RUN_MS);
     forward(1);
     clock.t = SCORE_RUN_MS;
-    forward(1);
+    // Reported, or the result would never show.
+    expect(game.handleLetter("C")).toEqual({ kind: "time-up" });
+    expect(game.handleLetter("C")).toEqual({ kind: "ignored" });
     expect(game.finished).toBe(true);
     expect(game.player.score).toBe(10);
     expect(game.stats.keys).toBe(1);

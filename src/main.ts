@@ -136,8 +136,9 @@ function updateHud({ game, mode, writing }: Run): void {
 }
 
 /** How a Race result adds up. */
-function raceSum({ mistakes, elapsedMs }: Game): string {
-  return mistakes ? `${seconds(elapsedMs)} s of running + ${count(mistakes, "mistake")} × 1 s` : "Not a single mistake. Show-off!";
+function raceSum({ mistakes, elapsedMs, stats }: Game): string {
+  if (mistakes) return `${seconds(elapsedMs)} s of running + ${count(mistakes, "mistake")} × 1 s`;
+  return stats.falls ? "No penalties. Just mind the holes!" : "Not a single mistake. Show-off!";
 }
 
 function showFinish(run: Run): void {
@@ -172,7 +173,7 @@ function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>
   };
   toggle();
   $("result-compare").onclick = toggle;
-  $("result-accuracy").textContent = percent(course.accuracy);
+  $("result-accuracy").textContent = percent(game.accuracy);
   $("result-time").textContent = `${seconds(game.raceMs)} s`;
   $("result-cpm").textContent = String(Math.round(game.cpm));
   $("result-sum").textContent = raceSum(game);
@@ -204,11 +205,10 @@ function popChange({ game, mode, shown }: Run): void {
   const { score, combo } = game.player;
   const multiplier = comboMultiplier(combo);
   let text = "";
-  if (mode === "race") {
-    if (game.mistakes > shown.mistakes) text = "+1 s";
-  } else if (score < shown.score) {
-    text = `−${shown.score - score}`;
-  } else if (multiplier > shown.multiplier) {
+  if (game.mistakes > shown.mistakes) {
+    if (mode === "race") text = "+1 s";
+    else text = score < shown.score ? `−${shown.score - score}` : "Oops!"; // nothing left to take
+  } else if (mode === "score" && multiplier > shown.multiplier) {
     text = `×${multiplier}!`;
   }
   Object.assign(shown, { mistakes: game.mistakes, score, multiplier });
@@ -237,7 +237,7 @@ const input = new LetterInput(
   (letter) =>
     screen === "menu"
       ? /^[A-Z]$/.test(letter)
-      : !!run?.playable && !run.game.finished && run.game.course.keys.test(letter) &&
+      : !!run?.playable && run.game.course.keys.test(letter) &&
         !(letter === " " && document.activeElement instanceof HTMLButtonElement),
 );
 input.attach(window);

@@ -85,12 +85,6 @@ export class ArticleCourse implements Course {
     return this.next / this.text.length;
   }
 
-  /** Correct characters out of everything the player wrote, 0 to 1. */
-  get accuracy(): number {
-    const typed = this.written.filter((w) => w.kind !== "auto");
-    return typed.length ? typed.filter((w) => w.kind === "correct").length / typed.length : 1;
-  }
-
   isFinishLine(tile: FloorTile): boolean {
     return tile.y === this.map.finish.y;
   }

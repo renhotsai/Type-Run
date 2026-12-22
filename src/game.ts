@@ -134,8 +134,8 @@ export class Game {
     if (!this.course.keys.test(letter) || this.finished || this.lockRemainingMs > 0) return { kind: "ignored" };
 
     this.stats.startedAt ??= this.now();
-    this.update();
-    if (this.finished) return { kind: "ignored" };
+    const expired = this.update();
+    if (expired?.kind === "time-up") return expired;
     this.stats.keys++;
 
     if (this.jump) {
