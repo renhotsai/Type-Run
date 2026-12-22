@@ -11,24 +11,31 @@ const DIRECTIONS: ReadonlyArray<{ direction: Direction; dx: number; dy: number }
  * screen, so the LAST string is the start row (y = 0) and the FIRST string is
  * the finish row.
  *   A–Z  normal tile with that letter
+ *   Ao   trap hole with that letter
+ *   A2   high barrier with that letter (typed twice to jump)
  *   .    gap (missing floor)
  *   #    blocked tile
+ * Spaces are ignored, so columns can be lined up.
  */
 export function parseMap(rows: string[], start: Point, seed = 0): GameMap {
   const length = rows.length;
   const tiles: FloorTile[] = [];
   for (let y = 0; y < length; y++) {
-    const row = rows[length - 1 - y];
+    const row = rows[length - 1 - y].match(/[A-Z][o2]?|\S/g) ?? [];
     if (row.length !== MAP_WIDTH) {
       throw new Error(`Row y=${y} has width ${row.length}, expected ${MAP_WIDTH}`);
     }
     for (let x = 0; x < MAP_WIDTH; x++) {
-      const ch = row[x];
+      const cell = row[x];
+      const letter = cell[0];
       const id = `${x},${y}`;
-      if (ch === ".") tiles.push({ id, x, y, letter: "", type: "gap" });
-      else if (ch === "#") tiles.push({ id, x, y, letter: "", type: "blocked" });
-      else if (/^[A-Z]$/.test(ch)) tiles.push({ id, x, y, letter: ch, type: "normal" });
-      else throw new Error(`Unknown map character "${ch}" at ${id}`);
+      if (cell === ".") tiles.push({ id, x, y, letter: "", type: "gap" });
+      else if (cell === "#") tiles.push({ id, x, y, letter: "", type: "blocked" });
+      else if (/^[A-Z]$/.test(cell)) tiles.push({ id, x, y, letter, type: "normal" });
+      else if (/^[A-Z]o$/.test(cell)) tiles.push({ id, x, y, letter, type: "trap" });
+      else if (/^[A-Z]2$/.test(cell)) {
+        tiles.push({ id, x, y, letter, type: "special", obstacle: { type: "high_barrier", action: "jump", enabled: true } });
+      } else throw new Error(`Unknown map cell "${cell}" at ${id}`);
     }
   }
   return {
@@ -46,17 +53,22 @@ export function getTile(map: GameMap, x: number, y: number): FloorTile | undefin
   return map.tiles[y * map.width + x];
 }
 
-/** Walkable = exists and is not blocked / gap. */
+/** Walkable = the player can stand on it, so not blocked / gap / trap. */
 export function isWalkable(tile: FloorTile | undefined): tile is FloorTile {
   return !!tile && (tile.type === "normal" || tile.type === "special");
 }
 
-/** Legal next steps from a position: left, forward, right only (§3.2). */
+/** Tiles whose letter can be typed: walkable ones, plus trap holes. */
+function isTypable(tile: FloorTile | undefined): tile is FloorTile {
+  return tile?.type === "trap" || isWalkable(tile);
+}
+
+/** Tiles that can be typed from a position: left, forward, right only (§3.2). */
 export function getTargets(map: GameMap, pos: Point): Target[] {
   const out: Target[] = [];
   for (const { direction, dx, dy } of DIRECTIONS) {
     const tile = getTile(map, pos.x + dx, pos.y + dy);
-    if (isWalkable(tile)) out.push({ direction, tile });
+    if (isTypable(tile)) out.push({ direction, tile });
   }
   return out;
 }
@@ -73,9 +85,10 @@ export interface ValidationResult {
 /**
  * Checks from design doc §4.3:
  *  - start tile is walkable
- *  - every position's legal next-step letters are unique
+ *  - every position's legal next-step letters are unique (trap holes included)
  *  - the finish line is reachable from start (BFS)
  *  - no reachable position is a dead end that can't reach the finish
+ * Trap holes never count as a way through, since falling in puts the player back.
  */
 export function validateMap(map: GameMap): ValidationResult {
   const errors: string[] = [];
@@ -109,7 +122,7 @@ export function validateMap(map: GameMap): ValidationResult {
   while (queue.length) {
     const cur = queue.shift()!;
     for (const { tile } of getTargets(map, cur)) {
-      if (!reachable.has(tile.id)) {
+      if (isWalkable(tile) && !reachable.has(tile.id)) {
         reachable.add(tile.id);
         queue.push(tile);
       }
