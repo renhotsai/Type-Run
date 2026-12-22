@@ -62,6 +62,7 @@ const leaderboard = new Leaderboard($("leaderboard"), () => {
 
 function show(next: typeof screen): void {
   leaderboard.close();
+  visit++;
   screen = next;
   for (const id of SCREENS) $(id).hidden = id !== next;
   if (next !== "run") run = null;
@@ -81,9 +82,34 @@ function forgetSharedMap(): void {
   history.replaceState(history.state, "", urlWithoutSeed(location.href));
 }
 
-function startEasy(mode: EasyMode, sharedSeed?: number): void {
-  const ticket = mode === "score" ? tickets.take() : null;
-  const seed = ticket?.seed ?? sharedSeed ?? randomSeed();
+/** Goes up with every change of screen, so a start that was waiting is called off. */
+let visit = 0;
+/** The visit that waits for a ticket. */
+let waiting = -1;
+
+/** Take a ticket and start, waiting a moment when the server hasn't sent one yet. */
+async function startRanked(start: (ticket: Ticket | null) => void): Promise<void> {
+  if (waiting === visit) return;
+  let ticket = tickets.take();
+  if (!ticket) {
+    const here = visit;
+    waiting = here;
+    run = null; // no typing on in the old run
+    $("help").textContent = $("finish-hint").textContent = "Fetching a fresh map...";
+    await tickets.ready();
+    if (here !== visit) return;
+    waiting = -1;
+    ticket = tickets.take();
+  }
+  start(ticket);
+}
+
+function startScore(): void {
+  void startRanked((ticket) => startEasy("score", ticket?.seed, ticket));
+}
+
+function startEasy(mode: EasyMode, givenSeed?: number, ticket: Ticket | null = null): void {
+  const seed = givenSeed ?? randomSeed();
   const map = mode === "score" ? generateScoreMap(seed) : generateMap(seed);
   const { ok, errors } = validateMap(map);
   if (!ok) console.error(`Map ${seed} failed validation`, errors);
@@ -111,8 +137,7 @@ function openReading(article: Article): void {
   $("reading-start").focus();
 }
 
-function startArticle(article: Article): void {
-  const ticket = tickets.take();
+function startArticle(article: Article, ticket: Ticket | null): void {
   const seed = ticket?.seed ?? randomSeed();
   const course = new ArticleCourse(article.text, seed);
   $("help").textContent = "Type the text. Every key moves you one row ahead: left, straight or right. Esc to start over.";
@@ -249,7 +274,8 @@ function restart(): void {
     openReading(run.writing.article);
   } else if (run) {
     forgetSharedMap(); // every restart is a new map
-    startEasy(run.mode);
+    if (run.mode === "score") startScore();
+    else startEasy("race");
   }
 }
 
@@ -305,8 +331,11 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), (mode) => startEasy(mode), openReading);
-$("reading-start").addEventListener("click", () => reading && startArticle(reading));
+const startScreen = new StartScreen($("menu"), (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading);
+$("reading-start").addEventListener("click", () => {
+  const article = reading;
+  if (article) void startRanked((ticket) => startArticle(article, ticket));
+});
 $("result-again").addEventListener("click", () => reading && openReading(reading));
 $("run-menu").addEventListener("click", () => openMenu());
 for (const id of ["reading-menu", "result-menu"]) $(id).addEventListener("click", () => openMenu(reading?.level));
@@ -327,6 +356,7 @@ mountCopyButton(
 copyMapButton.addEventListener("click", () => copyMapButton.blur());
 
 window.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return; // Esc and Enter belong to the input method
   const onButton = e.target instanceof HTMLButtonElement;
   if (e.repeat) {
     // A held Enter must not click through one screen after another.

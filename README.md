@@ -27,7 +27,7 @@ The `main` branch deploys to Vercel automatically on every merge, and each pull 
 
 Every article has a board (best time), and so has Easy Score (most points). Easy Race has none, since every map is different. Type a name after the run to post it; no account needed. The browser remembers the name, and each name in a browser keeps only its best run per board.
 
-- A ranked run takes its map from a ticket the server gave out before, good for one posted run. Without one (offline, say) the game plays as usual but the run can't be posted.
+- A ranked run takes its map from a ticket the server gave out before, signed and good for one posted run. Without one (offline, say) the game plays as usual but the run can't be posted.
 - The game posts the keys and their times, not the result. The server plays them again with the same code (`src/replay.ts`) and ranks what comes out. That stops made-up results, not programs that play.
 - Changing rules, points, map generation or article texts? Raise `RULES_VERSION` in `src/replay.ts`, which starts new boards. A test fails as a reminder.
 - It runs on two Vercel Functions (`api/`) and a Neon Postgres database, found through `DATABASE_URL`. The tables are created on first use. Previews and production share the database but not the results.

@@ -1,6 +1,7 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { RULES_VERSION, costOf, isBoard, replay } from "../src/replay.js";
 import type { KeyPress } from "../src/game.js";
-import { TOP_SIZE, cleanName, type Entry, type Submission, type Ticket } from "../src/leaderboardTypes.js";
+import { TICKET_LIFE_MS, TOP_SIZE, cleanName, type Entry, type Submission, type Ticket } from "../src/leaderboardTypes.js";
 
 export type Query = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
 
@@ -8,13 +9,15 @@ const TICKETS_PER_REQUEST = 3;
 /** More than any run needs, see SCORE_MAP_LENGTH and the longest article. */
 const MAX_KEYS = 5000;
 const MAX_BODY_LENGTH = 300_000;
+/** id, seed and time of issue, then the signature over them. */
+const TICKET = /^(([0-9a-f-]{36})\.(\d{1,10})\.(\d{1,15}))\.([0-9a-f]{64})$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS tickets (
+  // Kept until they would have expired anyway.
+  `CREATE TABLE IF NOT EXISTS used_tickets (
     id uuid PRIMARY KEY,
-    seed bigint NOT NULL,
-    issued_at timestamptz NOT NULL DEFAULT now()
+    used_at timestamptz NOT NULL DEFAULT now()
   )`,
   // cost: what the run is ranked by, less is better (see costOf).
   `CREATE TABLE IF NOT EXISTS scores (
@@ -36,19 +39,30 @@ export class LeaderboardServer {
   constructor(
     private query: Query,
     private env: string,
+    private secret: string,
   ) {}
 
-  /** POST /api/tickets */
-  async postTickets(): Promise<Response> {
-    await this.prepare();
+  /** POST /api/tickets. Signed rather than stored, so asking for many costs nothing. */
+  postTickets(now = Date.now()): Response {
     const seeds = crypto.getRandomValues(new Uint32Array(TICKETS_PER_REQUEST));
-    const tickets: Ticket[] = [...seeds].map((seed) => ({ id: crypto.randomUUID(), seed }));
-    await this.query("DELETE FROM tickets WHERE issued_at < now() - interval '6 hours'");
-    await this.query("INSERT INTO tickets (id, seed) SELECT * FROM unnest($1::uuid[], $2::bigint[])", [
-      tickets.map((t) => t.id),
-      tickets.map((t) => t.seed),
-    ]);
+    const tickets: Ticket[] = [...seeds].map((seed) => {
+      const claim = `${crypto.randomUUID()}.${seed}.${now}`;
+      return { id: `${claim}.${this.sign(claim)}`, seed };
+    });
     return json(tickets, 200);
+  }
+
+  /** What a ticket says, or null when this server didn't sign it or it is too old. */
+  private readTicket(ticket: string): { id: string; seed: number } | null {
+    const [, claim, id, seed, issuedAt, signature] = TICKET.exec(ticket) ?? [];
+    if (!claim) return null;
+    if (!timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(this.sign(claim), "hex"))) return null;
+    return Date.now() - Number(issuedAt) < TICKET_LIFE_MS ? { id, seed: Number(seed) } : null;
+  }
+
+  /** Includes the env, so a ticket from a preview is no good on the real board. */
+  private sign(claim: string): string {
+    return createHmac("sha256", this.secret).update(`ticket ${this.env} ${claim}`).digest("hex");
   }
 
   /** GET /api/scores?board= */
@@ -56,8 +70,7 @@ export class LeaderboardServer {
     const board = new URL(request.url).searchParams.get("board") ?? "";
     if (!isBoard(board)) return json({ error: "Unknown board" }, 400);
     await this.prepare();
-    // Shared by everyone for a few seconds, so a busy board doesn't mean a busy database.
-    return json(await this.top(board, null), 200, "public, s-maxage=5, stale-while-revalidate=30");
+    return json(await this.top(board, null), 200);
   }
 
   /** POST /api/scores: play the run again, and keep it when it is the player's best. */
@@ -65,16 +78,16 @@ export class LeaderboardServer {
     const submission = readSubmission(await request.text());
     if (!submission) return json({ error: "Not a run" }, 400);
     const { board, ticket, player, name, log } = submission;
-
-    await this.prepare();
-    const [issued] = await this.query("SELECT seed FROM tickets WHERE id = $1", [ticket]);
+    const issued = this.readTicket(ticket);
     if (!issued) return json({ error: "Ticket used or expired" }, 409);
-    const game = replay(board, Number(issued.seed), log);
+    const game = replay(board, issued.seed, log);
     if (!game) return json({ error: "The keys don't make this run" }, 422);
 
+    await this.prepare();
+    await this.query("DELETE FROM used_tickets WHERE used_at < now() - $1 * interval '1 millisecond'", [TICKET_LIFE_MS]);
     // One statement, so a ticket is used up exactly when its run is saved.
     const saved = await this.query(
-      `WITH used AS (DELETE FROM tickets WHERE id = $1 RETURNING id)
+      `WITH used AS (INSERT INTO used_tickets (id) VALUES ($1::uuid) ON CONFLICT DO NOTHING RETURNING id)
        INSERT INTO scores (env, board, rules, player, name, cost)
        SELECT $2::text, $3::text, $4::int, $5::uuid, $6::text, $7::int FROM used
        ON CONFLICT (env, board, rules, player) DO UPDATE SET
@@ -82,7 +95,7 @@ export class LeaderboardServer {
          cost = least(scores.cost, excluded.cost),
          created_at = CASE WHEN excluded.cost < scores.cost THEN now() ELSE scores.created_at END
        RETURNING cost`,
-      [ticket, this.env, board, RULES_VERSION, player, name, costOf(board, game)],
+      [issued.id, this.env, board, RULES_VERSION, player, name, costOf(board, game)],
     );
     if (!saved.length) return json({ error: "Ticket used or expired" }, 409);
     return json(await this.top(board, player), 200);
@@ -125,7 +138,7 @@ function readSubmission(body: string): Submission | null {
   if (typeof data !== "object" || data === null) return null;
   const { board, ticket, player, name, log } = data;
   if (typeof board !== "string" || !isBoard(board)) return null;
-  if (typeof ticket !== "string" || !UUID.test(ticket)) return null;
+  if (typeof ticket !== "string" || !TICKET.test(ticket)) return null;
   if (typeof player !== "string" || !UUID.test(player)) return null;
   const cleaned = typeof name === "string" ? cleanName(name) : null;
   if (cleaned === null) return null;
@@ -136,10 +149,10 @@ function readSubmission(body: string): Submission | null {
 function isKeyPress(value: unknown): value is KeyPress {
   if (typeof value !== "object" || value === null) return false;
   const { key, at } = value as Partial<Record<keyof KeyPress, unknown>>;
-  // An hour at most, which also keeps the result within the column.
-  return typeof key === "string" && /^[A-Z ,.]$/.test(key) && Number.isInteger(at) && (at as number) >= 0 && (at as number) <= 3_600_000;
+  // No longer than a ticket lives, which also keeps the result within the column.
+  return typeof key === "string" && /^[A-Z ,.]$/.test(key) && Number.isInteger(at) && (at as number) >= 0 && (at as number) <= TICKET_LIFE_MS;
 }
 
-function json(data: unknown, status: number, cache = "no-store"): Response {
-  return Response.json(data, { status, headers: { "Cache-Control": cache } });
+function json(data: unknown, status: number): Response {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }

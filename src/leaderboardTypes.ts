@@ -25,12 +25,14 @@ export interface Submission {
   log: KeyPress[];
 }
 
+/** From getting a ticket to posting its run. */
+export const TICKET_LIFE_MS = 6 * 3_600_000;
 export const MAX_NAME_LENGTH = 12;
 export const TOP_SIZE = 10;
 
 /** One line of visible text, or null when nothing is left or it is too long. */
 export function cleanName(raw: string): string | null {
-  const name = raw.normalize("NFC").replace(/\p{C}/gu, "").replace(/\s+/gu, " ").trim();
+  const name = raw.normalize("NFC").replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "").replace(/\s+/gu, " ").trim();
   const { length } = [...name];
   return length >= 1 && length <= MAX_NAME_LENGTH ? name : null;
 }

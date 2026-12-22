@@ -51,7 +51,7 @@ export class Leaderboard {
       // The answer to the post is newer than this one.
       .then((entries) => turn === this.turn && this.showList(run.board, entries))
       .catch(() => {
-        if (turn === this.turn && run.ticket) this.note.textContent = "Couldn't load the leaderboard.";
+        if (turn === this.turn && !this.note.textContent) this.note.textContent = "Couldn't load the leaderboard.";
       });
   }
 
@@ -101,7 +101,7 @@ export class Leaderboard {
     } catch (error) {
       if (turn !== this.turn) return;
       const status = error instanceof ServerError ? error.status : 0;
-      if (status === 409 || status === 422) {
+      if (status === 400 || status === 409 || status === 422) {
         this.endForm();
         this.note.textContent =
           status === 409 ? "This run was posted already, or it waited too long." : "The referee couldn't make sense of this run. Go again!";
@@ -118,7 +118,7 @@ export class Leaderboard {
   }
 
   private showList(board: string, entries: readonly Entry[]): void {
-    if (!entries.length) this.note.textContent = "Nobody here yet. Be the first!";
+    if (!entries.length && !this.note.textContent) this.note.textContent = "Nobody here yet. Be the first!";
     this.list.replaceChildren(
       ...entries.map(({ rank, name, cost, you }) =>
         element(

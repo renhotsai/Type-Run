@@ -6,16 +6,17 @@ interface Saved {
   ids: Record<string, string>;
 }
 
-/** Kept in memory too, for browsers that don't allow storage. */
-let saved: Saved | null = null;
+/** For browsers that don't allow storage. */
+let unsaved: Saved | null = null;
 
+/** Read every time, since another tab can have added a name. */
 function load(): Saved {
-  if (saved) return saved;
-  saved = { last: "", ids: {} };
+  if (unsaved) return unsaved;
+  const saved: Saved = { last: "", ids: Object.create(null) }; // no prototype, so any name is just a name
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
     if (typeof stored?.last === "string") saved.last = stored.last;
-    if (typeof stored?.ids === "object" && stored.ids) saved.ids = { ...stored.ids };
+    if (typeof stored?.ids === "object") Object.assign(saved.ids, stored.ids);
   } catch {
     // start fresh
   }
@@ -29,12 +30,12 @@ export function lastName(): string {
 /** The id of the player with this name in this browser, and remember the name for next time. */
 export function playerId(name: string): string {
   const players = load();
-  if (!Object.hasOwn(players.ids, name)) players.ids[name] = crypto.randomUUID();
+  players.ids[name] ??= crypto.randomUUID();
   players.last = name;
   try {
     localStorage.setItem(KEY, JSON.stringify(players));
   } catch {
-    // only for this visit then
+    unsaved = players;
   }
   return players.ids[name];
 }

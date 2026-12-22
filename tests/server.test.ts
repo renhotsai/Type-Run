@@ -11,9 +11,9 @@ const BOARD = "keys";
 const TEXT = ARTICLES.find((a) => a.id === BOARD)!.text;
 const db = new PGlite();
 const query = async (text: string, params?: unknown[]) => (await db.query<Record<string, unknown>>(text, params)).rows;
-const server = new LeaderboardServer(query, "test");
+const server = new LeaderboardServer(query, "test", "secret");
 
-const ticket = async (from = server) => ((await (await from.postTickets()).json()) as Ticket[])[0];
+const ticket = async (from = server, at?: number) => ((await from.postTickets(at).json()) as Ticket[])[0];
 const logFor = (seed: number, msPerKey: number) => {
   const game = new Game(new ArticleCourse(TEXT, seed), () => 0);
   playThrough(game, msPerKey);
@@ -28,8 +28,8 @@ async function play(player: string, name: string, msPerKey: number, to = server)
   return post({ board: BOARD, ticket: id, player, name, log: logFor(seed, msPerKey) }, to);
 }
 
-beforeAll(async () => void (await server.postTickets()));
-beforeEach(async () => void (await db.exec("DELETE FROM scores; DELETE FROM tickets")));
+beforeAll(async () => void (await top()));
+beforeEach(async () => void (await db.exec("DELETE FROM scores; DELETE FROM used_tickets")));
 
 describe("leaderboard server", () => {
   it("ranks what the keys come to, and tells only the player which entry is theirs", async () => {
@@ -67,7 +67,6 @@ describe("leaderboard server", () => {
     const statuses = (await Promise.all([post(run), post(run)])).map((r) => r.status);
     expect(statuses.sort()).toEqual([200, 409]);
     expect((await post(run)).status).toBe(409);
-    expect((await post({ ...run, ticket: crypto.randomUUID() })).status).toBe(409);
   });
 
   it("refuses a changed log, and keeps the ticket", async () => {
@@ -80,7 +79,7 @@ describe("leaderboard server", () => {
   });
 
   it("refuses anything that isn't a submission", async () => {
-    const good = { board: BOARD, ticket: crypto.randomUUID(), player: crypto.randomUUID(), name: "Ann", log: [{ key: "A", at: 0 }] };
+    const good = { board: BOARD, ticket: (await ticket()).id, player: crypto.randomUUID(), name: "Ann", log: [{ key: "A", at: 0 }] };
     const bad: unknown[] = [
       "{", "null", "[]", { ...good, board: "x" }, { ...good, ticket: "1" }, { ...good, player: 5 }, { ...good, name: " " },
       { ...good, name: "a".repeat(13) }, { ...good, log: "A" }, { ...good, log: [null] }, { ...good, log: [{ key: "AB", at: 0 }] },
@@ -91,15 +90,27 @@ describe("leaderboard server", () => {
   });
 
   it("keeps previews apart from the real board", async () => {
-    await play(crypto.randomUUID(), "Tester", 100, new LeaderboardServer(query, "preview"));
+    await play(crypto.randomUUID(), "Tester", 100, new LeaderboardServer(query, "preview", "secret"));
     expect(await (await top()).json()).toEqual([]);
   });
 
-  it("forgets old tickets", async () => {
-    const { id } = await ticket();
-    await db.query("UPDATE tickets SET issued_at = now() - interval '7 hours' WHERE id = $1", [id]);
-    await ticket();
-    expect((await db.query("SELECT 1 FROM tickets WHERE id = $1", [id])).rows).toEqual([]);
+  it("takes only tickets it signed, unchanged and not too old", async () => {
+    const run = (t: Ticket) => ({ board: BOARD, ticket: t.id, player: crypto.randomUUID(), name: "Ann", log: logFor(t.seed, 100) });
+    const good = await ticket();
+    const [id, seed, at, signature] = good.id.split(".");
+    expect((await post(run({ ...good, id: [id, Number(seed) + 1, at, signature].join(".") }))).status).toBe(409);
+    expect((await post(run({ ...good, id: [crypto.randomUUID(), seed, at, signature].join(".") }))).status).toBe(409);
+    expect((await post(run(await ticket(server, Date.now() - 7 * 3_600_000)))).status).toBe(409);
+    expect((await post(run(await ticket(new LeaderboardServer(query, "preview", "secret"))))).status).toBe(409);
+    expect((await post(run(await ticket(new LeaderboardServer(query, "test", "guess"))))).status).toBe(409);
+    expect((await post(run(good))).status).toBe(200);
+  });
+
+  it("forgets used tickets once they are too old to be used again", async () => {
+    await play(crypto.randomUUID(), "Ann", 100);
+    await db.exec("UPDATE used_tickets SET used_at = now() - interval '7 hours'");
+    await play(crypto.randomUUID(), "Bob", 100);
+    expect((await db.query("SELECT 1 FROM used_tickets")).rows.length).toBe(1);
   });
 });
 
@@ -108,6 +119,7 @@ describe("cleanName", () => {
     expect(cleanName("  Big \n Bob\u200b\u202e ")).toBe("Big Bob");
     expect(cleanName("小明")).toBe("小明");
     expect(cleanName("\u200b")).toBeNull();
+    expect(cleanName("\u3164")).toBeNull();
     expect(cleanName("🏃".repeat(12))).not.toBeNull();
     expect(cleanName("🏃".repeat(13))).toBeNull();
   });

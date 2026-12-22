@@ -1,8 +1,10 @@
-import type { Entry, Submission, Ticket } from "./leaderboardTypes";
+import { TICKET_LIFE_MS, type Entry, type Submission, type Ticket } from "./leaderboardTypes";
 
 const TIMEOUT_MS = 10_000;
-/** The server forgets a ticket after 6 hours. */
-const TICKET_LIFE_MS = 5 * 3_600_000;
+/** Don't start a run on a ticket with less than this left. */
+const TICKET_SPARE_MS = 3_600_000;
+/** How long the start of a run may wait for a ticket. */
+const MAX_WAIT_MS = 3000;
 /** Ask for more when this few are left, so a quick restart still finds one. */
 const FEW_TICKETS = 1;
 
@@ -30,10 +32,10 @@ export function postRun(run: Submission): Promise<Entry[]> {
   });
 }
 
-/** Tickets fetched ahead, so a run never waits for the server. */
+/** Tickets fetched ahead, so a run hardly ever waits for the server. */
 export class TicketPool {
   private tickets: Array<Ticket & { until: number }> = [];
-  private filling = false;
+  private filling: Promise<void> | null = null;
 
   /** A ticket for the next run, or null when the server is out of reach: that run isn't ranked. */
   take(): Ticket | null {
@@ -43,17 +45,23 @@ export class TicketPool {
     return ticket;
   }
 
+  /** Resolves when there is a ticket to take, or when it's no use to wait any longer. */
+  async ready(): Promise<void> {
+    this.fill();
+    if (this.tickets.length || !this.filling) return;
+    await Promise.race([this.filling, new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))]);
+  }
+
   fill(): void {
     this.dropOld();
     if (this.filling || this.tickets.length > FEW_TICKETS) return;
-    this.filling = true;
-    call<Ticket[]>("/api/tickets", { method: "POST" })
+    this.filling = call<Ticket[]>("/api/tickets", { method: "POST" })
       .then((tickets) => {
-        const until = Date.now() + TICKET_LIFE_MS;
+        const until = Date.now() + TICKET_LIFE_MS - TICKET_SPARE_MS;
         this.tickets.push(...tickets.map((ticket) => ({ ...ticket, until })));
       })
       .catch(() => {}) // the finish screen says so
-      .finally(() => (this.filling = false));
+      .finally(() => (this.filling = null));
   }
 
   private dropOld(): void {
