@@ -360,10 +360,15 @@ body {
 .guide .tile { --tile: 72px; position: relative; flex: none; zoom: 0.62; }
 .guide .note { margin: 0; font-size: 14px; line-height: 1.5; color: #e6e9f2; }
 @media (max-width: 990px) {
-  .run-text { position: static; width: 408px; margin-bottom: 16px; }
-  .run-text h2 { margin-bottom: 6px; }
+  /* No room on both sides: the text keeps its place on the left, the guide goes below. */
+  .board:has(.run-text:not([hidden])) { margin-left: 258px; }
   .guide { position: static; width: 408px; margin-top: 16px; }
   .guide ul { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 713px) {
+  .board:has(.run-text:not([hidden])) { margin-left: 0; }
+  .run-text { position: static; width: 408px; margin-bottom: 16px; }
+  .run-text h2 { margin-bottom: 6px; }
 }
 .run-foot { display: flex; align-items: center; gap: 12px; }
 .run-foot p { margin: 0; }
