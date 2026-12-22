@@ -27,6 +27,7 @@ describe("charFromKey", () => {
     expect(charFromKey({ key: "ㄇ", code: "KeyA" })).toBe("A");
     expect(charFromKey({ key: "ㄝ", code: "Comma" })).toBe(",");
     expect(charFromKey({ key: "。", code: "Period" })).toBe(".");
+    expect(charFromKey({ key: "，", code: "KeyW" })).toBe(","); // Dvorak under a Chinese IME
     expect(charFromKey({ key: "Process", code: "Space" })).toBe(" ");
   });
   it("does not turn ASCII punctuation on letter keys into letters (Dvorak/AZERTY)", () => {

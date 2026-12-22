@@ -17,6 +17,8 @@ export interface KeyLike {
   isComposing?: boolean;
 }
 
+/** What a Chinese IME types for the same keys. */
+const FULL_WIDTH: Record<string, string> = { "，": ",", "。": ".", "　": " " };
 const PUNCTUATION: Record<string, string> = { Space: " ", Comma: ",", Period: "." };
 
 /**
@@ -27,7 +29,8 @@ const PUNCTUATION: Record<string, string> = { Space: " ", Comma: ",", Period: ".
 export function charFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
   if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
   if (/^[ ,.]$/.test(e.key)) return e.key;
-  const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^[\p{L}，。、　]$/u.test(e.key) && !/^\p{Script=Latin}$/u.test(e.key));
+  if (e.key in FULL_WIDTH) return FULL_WIDTH[e.key];
+  const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^\p{L}$/u.test(e.key) && !/^\p{Script=Latin}$/u.test(e.key));
   if (!nonLatin) return null; // other ASCII punctuation and digits are real input, not letters
   const m = /^Key([A-Z])$/.exec(e.code);
   return m ? m[1] : (PUNCTUATION[e.code] ?? null);

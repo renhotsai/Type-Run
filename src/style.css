@@ -353,6 +353,7 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
   background: var(--panel);
   font: 22px/1.65 Georgia, "Times New Roman", serif;
   overflow-wrap: break-word;
+  white-space: pre-wrap; /* two wrong spaces in a row are two typos */
 }
 .article-text .typo { color: var(--miss); text-decoration: underline; text-underline-offset: 4px; }
 .article-text .typo.space { background: rgb(255 93 115 / 0.35); }
