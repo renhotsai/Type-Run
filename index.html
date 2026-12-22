@@ -67,15 +67,18 @@
         </div>
       </section>
       <section class="screen" id="result" hidden>
-        <h2 id="result-heading"></h2>
-        <p class="article-text" id="result-text"></p>
+        <div class="result-time">
+          <h2>Your time</h2>
+          <p id="result-time"></p>
+          <p id="result-sum"></p>
+        </div>
         <dl class="result-stats">
           <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
-          <div><dt>Time</dt><dd id="result-time"></dd></div>
           <div><dt>Keys per minute</dt><dd id="result-cpm"></dd></div>
+          <div><dt>Falls</dt><dd id="result-falls"></dd></div>
         </dl>
-        <p id="result-sum"></p>
-        <p class="source" id="result-detail"></p>
+        <h3 id="result-heading"></h3>
+        <p class="article-text" id="result-text"></p>
         <div class="actions">
           <button type="button" class="primary" id="result-again">Run it again</button>
           <button type="button" class="secondary" id="result-compare"></button>

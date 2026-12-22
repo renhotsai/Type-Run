@@ -135,26 +135,37 @@ function updateHud({ game, mode, writing }: Run): void {
   stat.falls.textContent = String(game.stats.falls);
 }
 
-/** How a Race result adds up. */
-function raceSum({ mistakes, elapsedMs, stats }: Game): string {
-  if (mistakes) return `${seconds(elapsedMs)} s of running + ${count(mistakes, "mistake")} × 1 s`;
-  return stats.falls ? "No penalties. Just mind the holes!" : "Not a single mistake. Show-off!";
+/** How a Race result adds up: the time run, the penalty and what it is for. */
+function showRaceSum(root: HTMLElement, { mistakes, elapsedMs, stats, course }: Game): void {
+  if (!mistakes) {
+    root.textContent = stats.falls ? "No penalties. Just mind the holes!" : "Not a single mistake. Show-off!";
+    return;
+  }
+  const penalty = document.createElement("b");
+  penalty.className = "penalty";
+  penalty.textContent = `+ ${mistakes} s penalty`;
+  const reasons = document.createElement("span");
+  reasons.className = "reasons";
+  reasons.textContent = [
+    stats.misses && count(stats.misses, "wrong key"),
+    course.typos && count(course.typos, "typo"),
+    stats.jumpFails && count(stats.jumpFails, "failed jump"),
+  ].filter(Boolean).join(", ") + ", 1 s each";
+  root.replaceChildren(`${seconds(elapsedMs)} s running `, penalty, reasons);
 }
 
 function showFinish(run: Run): void {
   const { game, mode, writing } = run;
-  const { falls, jumpFails, misses } = game.stats;
+  const { falls } = game.stats;
   if (writing) {
-    const typos = count(game.course.typos, "typo");
-    showResult(game, writing, `${typos} · ${count(falls, "fall")} · ${count(jumpFails, "failed jump")} · ${count(misses, "missed key")}`);
+    showResult(game, writing);
     return;
   }
   const isScore = mode === "score";
   $("finish-title").textContent = isScore ? "Time's up!" : "You made it!";
   $("finish-result").textContent = isScore ? `${game.player.score} pts` : `${seconds(game.raceMs)} s`;
-  $("finish-sum").textContent = isScore
-    ? `${count(game.player.y, "row")} · Best combo ${game.player.bestCombo}`
-    : raceSum(game);
+  if (isScore) $("finish-sum").textContent = `${count(game.player.y, "row")} · Best combo ${game.player.bestCombo}`;
+  else showRaceSum($("finish-sum"), game);
   $("finish-detail").textContent =
     `${Math.round(game.cpm)} keys per minute · ${percent(game.accuracy)} accuracy · ${count(falls, "fall")}`;
   $("copy-map").hidden = isScore;
@@ -162,7 +173,7 @@ function showFinish(run: Run): void {
   finishEl.hidden = false;
 }
 
-function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>, detail: string): void {
+function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>): void {
   let showsOwn = false;
   const toggle = () => {
     showsOwn = !showsOwn;
@@ -176,8 +187,8 @@ function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>
   $("result-accuracy").textContent = percent(game.accuracy);
   $("result-time").textContent = `${seconds(game.raceMs)} s`;
   $("result-cpm").textContent = String(Math.round(game.cpm));
-  $("result-sum").textContent = raceSum(game);
-  $("result-detail").textContent = detail;
+  $("result-falls").textContent = String(game.stats.falls);
+  showRaceSum($("result-sum"), game);
   show("result");
 }
 
