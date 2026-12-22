@@ -23,6 +23,16 @@ The `main` branch deploys to Vercel automatically on every merge, and each pull 
 - **Score**: 10 points for every row forward, times the combo multiplier: ×1.2 from 5 steps forward in a row, ×1.5 from 10, ×1.8 from 20, ×2 from 30. A mistake costs 10 points and the combo. Steps to the side earn nothing and keep the combo.
 - Falling into a hole ends the combo and locks the keyboard for 3 seconds. It adds no penalty on top.
 
+## Leaderboard
+
+Every article has a board (best time), and so has Easy Score (most points). Easy Race has none, since every map is different. Type a name after the run to post it; no account needed. The browser remembers the name, and each name in a browser keeps only its best run per board.
+
+- A ranked run takes its map from a ticket the server gave out before, good for one posted run. Without one (offline, say) the game plays as usual but the run can't be posted.
+- The game posts the keys and their times, not the result. The server plays them again with the same code (`src/replay.ts`) and ranks what comes out. That stops made-up results, not programs that play.
+- Changing rules, points, map generation or article texts? Raise `RULES_VERSION` in `src/replay.ts`, which starts new boards. A test fails as a reminder.
+- It runs on two Vercel Functions (`api/`) and a Neon Postgres database, found through `DATABASE_URL`. The tables are created on first use. Previews and production share the database but not the results.
+- `npm run dev` serves no `api/`, so the game runs as if offline there.
+
 ## Run
 
 ```sh
@@ -65,5 +75,11 @@ In an article run:
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/scoring.ts` | Points, combo multiplier, and what a mistake costs |
+| `src/replay.ts` | Plays the keys of a posted run again; what each board ranks by |
+| `src/leaderboard.ts` | The board on the finish screens and the form to post a run |
+| `src/leaderboardApi.ts`, `src/leaderboardTypes.ts` | Calls to the server, tickets fetched ahead, and what is sent |
+| `src/player.ts` | Names and player ids kept in the browser |
+| `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |
+| `api/`, `server/vercel.ts` | Vercel Functions around it. Files they load import each other with `.js`, as Node needs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
 | `src/render.ts` | DOM renderer; CSS transitions never block input |

@@ -1,4 +1,5 @@
 import { ARTICLES, wordCount, type Article, type ArticleLevel } from "./articles";
+import { element } from "./dom";
 
 /** What lies on a lane behind its letter, far to near. */
 type Scenery = "floor" | "hole" | "ditch" | "rail" | "wall";
@@ -139,11 +140,4 @@ function title(): HTMLElement {
   const heading = element("h1", "menu-title", ...words);
   heading.setAttribute("aria-label", "TYPE RUN");
   return heading;
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: (Node | string)[]) {
-  const el = document.createElement(tag);
-  el.className = className;
-  el.append(...children);
-  return el;
 }

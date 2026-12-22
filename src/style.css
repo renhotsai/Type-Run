@@ -339,7 +339,7 @@ body {
   display: grid;
   place-content: center;
   text-align: center;
-  background: rgb(15 17 23 / 0.85);
+  background: rgb(15 17 23 / 0.92);
   gap: 4px;
 }
 .finish-overlay[hidden] { display: none; }
@@ -412,6 +412,38 @@ body {
 }
 .run-foot { display: flex; align-items: center; gap: 12px; }
 .run-foot p { margin: 0; }
+
+.leaderboard:empty { display: none; }
+.leaderboard { width: 340px; max-width: 100%; margin: 0 auto; text-align: left; }
+#leaderboard h3 { margin: 0 0 12px; font-size: 16px; text-align: center; }
+.board-form { display: flex; gap: 8px; margin-bottom: 8px; }
+.board-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 2px solid #46506b;
+  border-radius: 10px;
+  background: var(--bg);
+  color: #e6e9f2;
+  font: 600 16px system-ui, -apple-system, "Noto Sans TC", sans-serif;
+}
+.board-form input:focus { outline: none; border-color: var(--current); }
+.board-form .primary, .finish-overlay .board-form button { margin: 0; padding: 8px 16px; white-space: nowrap; }
+.board-form .primary:disabled { opacity: 0.5; }
+.leaderboard .board-note { margin: 0 0 8px; font-size: 14px; text-align: center; }
+.board-note:empty, #reading-best:empty { display: none; }
+.board-list { list-style: none; margin: 0; padding: 0; }
+.board-list li { display: flex; gap: 10px; padding: 3px 10px; border-radius: 6px; font-size: 15px; }
+.board-list li.you { background: rgb(79 209 197 / 0.22); font-weight: 700; }
+.board-rank { width: 2ch; text-align: right; color: #8a93ab; }
+.board-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board-result { font-variant-numeric: tabular-nums; }
+#finish-board { justify-self: center; width: 340px; margin-top: 12px; }
+@media (min-width: 1000px) {
+  /* The board stands beside the result, so the player doesn't have to scroll for it. */
+  #result:has(.leaderboard:not(:empty)) { position: relative; left: -190px; }
+  #result-board { position: absolute; top: 0; left: calc(100% + 40px); width: 340px; }
+}
 
 button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 

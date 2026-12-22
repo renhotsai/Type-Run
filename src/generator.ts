@@ -1,5 +1,5 @@
-import { SYMBOL_OBSTACLES, getTile, isBarrier, isWalkable } from "./map";
-import { MAP_WIDTH, type FloorTile, type GameMap } from "./types";
+import { SYMBOL_OBSTACLES, getTile, isBarrier, isWalkable } from "./map.js";
+import { MAP_WIDTH, type FloorTile, type GameMap } from "./types.js";
 
 /** Rows before the rows across the whole track are put in. */
 export const MAP_LENGTH = 40;

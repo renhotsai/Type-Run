@@ -1,6 +1,6 @@
-import { isBarrier } from "./map";
-import { MISTAKE_MS, MISTAKE_POINTS, pointsFor } from "./scoring";
-import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target } from "./types";
+import { isBarrier } from "./map.js";
+import { MISTAKE_MS, MISTAKE_POINTS, pointsFor } from "./scoring.js";
+import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target } from "./types.js";
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
 export const TRAP_LOCK_MS = 3000;
@@ -26,9 +26,13 @@ export type MoveResult =
   | JumpFail
   | TimeUp;
 
+/** A key that counted, and when: milliseconds after the first one. */
+export interface KeyPress {
+  key: string;
+  at: number;
+}
+
 export interface RunStats {
-  /** Keys pressed, without the ignored ones. */
-  keys: number;
   moves: number;
   /** Letters that matched no target. Failed jumps are counted separately. */
   misses: number;
@@ -46,13 +50,16 @@ export interface RunStats {
 export class Game {
   player!: PlayerState;
   stats!: RunStats;
+  /** Every key of the run without the ignored ones, enough to play it again (see replay.ts). */
+  log!: KeyPress[];
   private targets: Target[] = [];
   private jump: { target: Target; startedAt: number } | null = null;
   private lockedUntil = -Infinity;
 
   constructor(
     readonly course: Course,
-    private now: () => number = () => performance.now(),
+    /** Whole milliseconds, so the times in the log are exact. */
+    private now: () => number = () => Math.round(performance.now()),
     /** Ends the run this long after the first key; null to run until the finish line. */
     readonly timeLimitMs: number | null = null,
   ) {
@@ -62,7 +69,8 @@ export class Game {
   reset(): void {
     const start = this.course.restart();
     this.player = { x: start.x, y: start.y, score: 0, combo: 0, bestCombo: 0 };
-    this.stats = { keys: 0, moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
+    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
+    this.log = [];
     this.jump = null;
     this.lockedUntil = -Infinity;
     this.refreshTargets();
@@ -88,12 +96,12 @@ export class Game {
   }
 
   private get rightKeys(): number {
-    return this.stats.keys - this.mistakes - this.stats.falls;
+    return this.log.length - this.mistakes - this.stats.falls;
   }
 
   /** Right keys out of all keys, 0 to 1. */
   get accuracy(): number {
-    return this.stats.keys ? this.rightKeys / this.stats.keys : 1;
+    return this.log.length ? this.rightKeys / this.log.length : 1;
   }
 
   /** Right keys per minute. */
@@ -117,31 +125,35 @@ export class Game {
   }
 
   /** Call every frame: ends the run when time is up, and fails a pending jump once its time window has passed. */
-  update(): JumpFail | TimeUp | null {
+  update(at = this.now()): JumpFail | TimeUp | null {
     const { startedAt } = this.stats;
-    if (this.timeLimitMs !== null && startedAt !== null && !this.finished && this.elapsedMs >= this.timeLimitMs) {
-      this.stats.finishedAt = startedAt + this.timeLimitMs;
+    if (this.timeLimitMs !== null && startedAt !== null && !this.finished && at - startedAt >= this.timeLimitMs) {
+      const end = startedAt + this.timeLimitMs;
+      // A jump that failed before the end counts, even when no frame came in between.
+      if (this.jump && end - this.jump.startedAt > this.course.jumpWindowMs) this.failJump(this.jump.target.tile, "timeout");
+      this.stats.finishedAt = end;
       this.jump = null;
       this.refreshTargets();
       return { kind: "time-up" };
     }
-    if (!this.jump || this.now() - this.jump.startedAt <= this.course.jumpWindowMs) return null;
+    if (!this.jump || at - this.jump.startedAt <= this.course.jumpWindowMs) return null;
     return this.failJump(this.jump.target.tile, "timeout");
   }
 
-  handleLetter(raw: string): MoveResult {
+  /** The outcome depends only on the keys and `at`, never on how often update() ran in between. */
+  handleLetter(raw: string, at = this.now()): MoveResult {
     const letter = raw.toUpperCase();
-    if (!this.course.keys.test(letter) || this.finished || this.lockRemainingMs > 0) return { kind: "ignored" };
+    if (!this.course.keys.test(letter) || this.finished || at < this.lockedUntil) return { kind: "ignored" };
 
-    this.stats.startedAt ??= this.now();
-    const expired = this.update();
+    this.stats.startedAt ??= at;
+    const expired = this.update(at);
     if (expired?.kind === "time-up") return expired;
-    this.stats.keys++;
+    this.log.push({ key: letter, at: at - this.stats.startedAt });
 
     if (this.jump) {
       const { target } = this.jump;
       const second = this.course.jumpKey(target.tile) ?? target.tile.letter;
-      return second === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
+      return second === letter ? this.moveTo(target, at) : this.failJump(target.tile, "wrong-key");
     }
 
     const target = this.targets.find((t) => t.tile.letter === letter);
@@ -157,18 +169,18 @@ export class Game {
       // logical position never changes.
       this.stats.falls++;
       this.player.combo = 0;
-      this.lockedUntil = this.now() + TRAP_LOCK_MS;
+      this.lockedUntil = at + TRAP_LOCK_MS;
       this.course.fell(target);
       return { kind: "fall", tile };
     }
     if (isBarrier(tile)) {
-      this.jump = { target, startedAt: this.now() };
+      this.jump = { target, startedAt: at };
       return { kind: "jump-start", tile };
     }
-    return this.moveTo(target);
+    return this.moveTo(target, at);
   }
 
-  private moveTo(target: Target): MoveResult {
+  private moveTo(target: Target, at: number): MoveResult {
     const { tile, landing, direction } = target;
     const letter = tile.letter; // the course may relabel the tile once it is used
     const from = { x: this.player.x, y: this.player.y };
@@ -185,7 +197,7 @@ export class Game {
     this.stats.moves++;
 
     const finished = this.course.moved(target);
-    if (finished) this.stats.finishedAt = this.now();
+    if (finished) this.stats.finishedAt = at;
     this.refreshTargets();
     return { kind: "move", letter, direction, from, action: tile.obstacle?.action ?? "none", finished };
   }

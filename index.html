@@ -12,6 +12,7 @@
         <h2 id="reading-title"></h2>
         <p class="article-text" id="reading-text"></p>
         <p class="source" id="reading-source"></p>
+        <p id="reading-best"></p>
         <p>Here's your text. It sticks around while you run, so no excuses!</p>
         <div class="actions">
           <button type="button" class="primary" id="reading-start">Got it, let's run!</button>
@@ -45,6 +46,7 @@
               <p id="finish-sum"></p>
               <p id="finish-detail"></p>
               <button type="button" id="copy-map">Copy link to this map</button>
+              <div id="finish-board"></div>
               <p class="hint" id="finish-hint"></p>
             </div>
           </section>
@@ -84,6 +86,7 @@
           <button type="button" class="secondary" id="result-compare"></button>
           <button type="button" class="secondary" id="result-menu">Different text</button>
         </div>
+        <div id="result-board"><section class="leaderboard" id="leaderboard" aria-label="Leaderboard" aria-live="polite"></section></div>
       </section>
     </main>
     <div class="keyboard-gate" id="keyboard-gate" role="dialog" aria-modal="true" aria-labelledby="keyboard-gate-title" hidden>

@@ -3,12 +3,17 @@ import { ArticleCourse } from "./articleCourse";
 import type { Article, ArticleLevel } from "./articles";
 import { renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
+import { formatCost, seconds } from "./format";
 import { Game, type MoveResult } from "./game";
 import { generateMap, generateScoreMap } from "./generator";
 import { LetterInput } from "./input";
 import { mountKeyboardGate } from "./keyboardGate";
+import { Leaderboard } from "./leaderboard";
+import { TicketPool, fetchTop } from "./leaderboardApi";
+import type { Ticket } from "./leaderboardTypes";
 import { mapCourse, validateMap } from "./map";
 import { Renderer, restartAnimation } from "./render";
+import { SCORE_BOARD, costOf } from "./replay";
 import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
 import { StartScreen, type EasyMode } from "./startScreen";
@@ -35,6 +40,9 @@ interface Run {
   /** Set when the run writes an article, null on a random map. */
   writing: { article: Article; course: ArticleCourse } | null;
   playable: boolean;
+  /** The board this run can go on, null for Easy Race. */
+  board: string | null;
+  ticket: Ticket | null;
   /** As of the last key, to tell what the next one changed. */
   shown: { mistakes: number; score: number; multiplier: number };
 }
@@ -45,7 +53,15 @@ let run: Run | null = null;
 /** The article on the reading screen. */
 let reading: Article | null = null;
 
+const tickets = new TicketPool();
+const leaderboard = new Leaderboard($("leaderboard"), () => {
+  if (screen === "result") $("result-again").focus();
+  else (document.activeElement as HTMLElement | null)?.blur(); // Enter starts the next run
+  showFinishHint();
+});
+
 function show(next: typeof screen): void {
+  leaderboard.close();
   screen = next;
   for (const id of SCREENS) $(id).hidden = id !== next;
   if (next !== "run") run = null;
@@ -65,14 +81,16 @@ function forgetSharedMap(): void {
   history.replaceState(history.state, "", urlWithoutSeed(location.href));
 }
 
-function startEasy(mode: EasyMode, seed = randomSeed()): void {
+function startEasy(mode: EasyMode, sharedSeed?: number): void {
+  const ticket = mode === "score" ? tickets.take() : null;
+  const seed = ticket?.seed ?? sharedSeed ?? randomSeed();
   const map = mode === "score" ? generateScoreMap(seed) : generateMap(seed);
   const { ok, errors } = validateMap(map);
   if (!ok) console.error(`Map ${seed} failed validation`, errors);
   $("help").textContent = ok
     ? "Type a glowing letter to move forward, left or right. Esc for a new map."
     : "Oops, this map is broken. Press Esc for a new one.";
-  startRun(new Game(mapCourse(map), undefined, mode === "score" ? SCORE_RUN_MS : null), seed, mode, null, ok);
+  startRun(new Game(mapCourse(map), undefined, mode === "score" ? SCORE_RUN_MS : null), seed, mode, null, ok, mode === "score" ? SCORE_BOARD : null, ticket);
 }
 
 function openReading(article: Article): void {
@@ -81,17 +99,35 @@ function openReading(article: Article): void {
   $("reading-text").textContent = article.text;
   $("reading-source").textContent = article.source ?? "";
   show("reading");
+  tickets.fill();
+  const best = $("reading-best");
+  best.textContent = "";
+  fetchTop(article.id)
+    .then(([first]) => {
+      if (reading !== article) return;
+      best.textContent = first ? `Time to beat: ${formatCost(article.id, first.cost)} by ${first.name}` : "No times yet. Be the first!";
+    })
+    .catch(() => {}); // the game goes on without it
   $("reading-start").focus();
 }
 
 function startArticle(article: Article): void {
-  const seed = randomSeed();
+  const ticket = tickets.take();
+  const seed = ticket?.seed ?? randomSeed();
   const course = new ArticleCourse(article.text, seed);
   $("help").textContent = "Type the text. Every key moves you one row ahead: left, straight or right. Esc to start over.";
-  startRun(new Game(course), seed, "race", { article, course }, true);
+  startRun(new Game(course), seed, "race", { article, course }, true, article.id, ticket);
 }
 
-function startRun(game: Game, seed: number, mode: EasyMode, writing: Run["writing"], playable: boolean): void {
+function startRun(
+  game: Game,
+  seed: number,
+  mode: EasyMode,
+  writing: Run["writing"],
+  playable: boolean,
+  board: string | null,
+  ticket: Ticket | null,
+): void {
   // Give up focus, so keys go to the game and not to the button that started it.
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
@@ -111,11 +147,10 @@ function startRun(game: Game, seed: number, mode: EasyMode, writing: Run["writin
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";
   show("run");
-  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, mode, writing, playable, shown: { mistakes: 0, score: 0, multiplier: 1 } };
+  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
   updateHud(run);
 }
 
-const seconds = (ms: number) => (ms / 1000).toFixed(2);
 const percent = (share: number) => `${Math.floor(share * 100)}%`; // rounded down, so 100% always means no mistakes
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -159,6 +194,7 @@ function showFinish(run: Run): void {
   const { falls } = game.stats;
   if (writing) {
     showResult(game, writing);
+    showBoard(run, $("result-board"));
     return;
   }
   const isScore = mode === "score";
@@ -169,8 +205,23 @@ function showFinish(run: Run): void {
   $("finish-detail").textContent =
     `${Math.round(game.cpm)} keys per minute · ${percent(game.accuracy)} accuracy · ${count(falls, "fall")}`;
   $("copy-map").hidden = isScore;
-  $("finish-hint").textContent = isScore ? "Press Enter to go again" : "Press Enter for a new map";
+  showBoard(run, $("finish-board"));
+  showFinishHint();
   finishEl.hidden = false;
+}
+
+function showBoard({ game, board, ticket }: Run, host: HTMLElement): void {
+  if (!board) return;
+  host.append($("leaderboard"));
+  leaderboard.show({ board, cost: costOf(board, game), log: game.log, ticket });
+}
+
+function showFinishHint(): void {
+  $("finish-hint").textContent = leaderboard.asksName
+    ? "Enter posts it, Esc skips to a new run"
+    : run?.mode === "score"
+      ? "Press Enter to go again"
+      : "Press Enter for a new map";
 }
 
 function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>): void {
@@ -249,6 +300,7 @@ const input = new LetterInput(
     screen === "menu"
       ? /^[A-Z]$/.test(letter)
       : !!run?.playable && run.game.course.keys.test(letter) &&
+        !(document.activeElement instanceof HTMLInputElement) &&
         !(letter === " " && document.activeElement instanceof HTMLButtonElement),
 );
 input.attach(window);
@@ -286,9 +338,10 @@ window.addEventListener("keydown", (e) => {
     if (screen === "run") restart();
     else if (screen === "menu") openMenu();
     else openMenu(reading?.level);
-  } else if (e.key === "Enter" && !onButton && run?.game.finished) {
+  } else if (e.key === "Enter" && !onButton && !(e.target instanceof HTMLInputElement) && run?.game.finished) {
     e.preventDefault();
-    restart();
+    if (leaderboard.asksName) leaderboard.focus();
+    else restart();
   }
 });
 
@@ -304,6 +357,7 @@ requestAnimationFrame(tick);
 
 // A shared link opens its own map; anything else starts on the menu.
 const sharedSeed = seedFromUrl(location.href);
+tickets.fill();
 if (sharedSeed === null) openMenu();
 else startEasy("race", sharedSeed);
 
