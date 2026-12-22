@@ -170,7 +170,7 @@ body {
   40%, 80% { translate: 5px 0; }
 }
 @keyframes jump-fail-glow {
-  0%, 60% { background: var(--miss); box-shadow: 0 0 0 5px rgb(255 93 115 / 0.5); }
+  0%, 60% { background: var(--miss); box-shadow: 0 0 0 4px rgb(255 93 115 / 0.5); }
 }
 
 /* The obstacles with a key of their own, which is written on them. */
