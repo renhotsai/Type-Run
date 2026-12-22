@@ -22,7 +22,7 @@ interface DrawnTile {
 }
 
 /** The key to press, written on the obstacles that have no letter. */
-const KEY_NAMES: Record<string, string> = { " ": "空白鍵", ",": "逗號 ,", ".": "句號 ." };
+const KEY_NAMES: Record<string, string> = { " ": "Space", ",": "Comma ,", ".": "Period ." };
 
 const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "→" };
 /** For steps that also go a row forward. */
@@ -159,7 +159,7 @@ export class Renderer {
     const ms = this.game.lockRemainingMs;
     this.viewport.classList.toggle("locked", ms > 0);
     this.lockBadge.hidden = ms <= 0;
-    if (ms > 0) this.lockBadge.textContent = `鎖定 ${(ms / 1000).toFixed(1)}`;
+    if (ms > 0) this.lockBadge.textContent = `Frozen ${(ms / 1000).toFixed(1)}`;
   }
 
   feedback(result: MoveResult): void {

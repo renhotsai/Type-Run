@@ -65,8 +65,8 @@ function startEasy(seed = randomSeed()): void {
   const { ok, errors } = validateMap(map);
   if (!ok) console.error(`Map ${seed} failed validation`, errors);
   $("help").textContent = ok
-    ? "輸入高亮地板上的字母移動：只能往前、左、右。Esc 換一張新地圖。"
-    : "地圖驗證失敗，請按 Esc 換一張（詳見 console）。";
+    ? "Type a glowing letter to move forward, left or right. Esc for a new map."
+    : "Oops, this map is broken. Press Esc for a new one.";
   startRun(new Game(mapCourse(map)), seed, null, ok);
 }
 
@@ -82,7 +82,7 @@ function openReading(article: Article): void {
 function startArticle(article: Article): void {
   const seed = randomSeed();
   const course = new ArticleCourse(article.text, seed);
-  $("help").textContent = "憑記憶打出文章，每一步往前一排：左前、正前或右前。Esc 重看文章，從頭開始。";
+  $("help").textContent = "Type the text from memory. Every key moves you one row ahead: left, straight or right. Esc to peek at the text and start over.";
   startRun(new Game(course), seed, { article, course }, true);
 }
 
@@ -115,10 +115,10 @@ function showFinish({ game, writing }: Run): void {
   const s = game.stats;
   const seconds = (elapsedMs(game) / 1000).toFixed(2);
   if (writing) {
-    showResult(writing, seconds, `撞錯障礙 ${s.bumps} · 掉洞 ${s.falls} · 跳失敗 ${s.jumpFails} · 打錯 ${s.misses}`);
+    showResult(writing, seconds, `Crashes ${s.bumps} · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Typos ${s.misses}`);
     return;
   }
-  $("finish-detail").textContent = `${seconds} 秒 · 掉洞 ${s.falls} · 跳失敗 ${s.jumpFails} · 打錯 ${s.misses}`;
+  $("finish-detail").textContent = `${seconds} s · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Typos ${s.misses}`;
   finishEl.hidden = false;
 }
 
@@ -126,8 +126,8 @@ function showResult({ article, course }: NonNullable<Run["writing"]>, seconds: s
   let showsOwn = false;
   const toggle = () => {
     showsOwn = !showsOwn;
-    $("result-heading").textContent = showsOwn ? "你打出來的文章" : "原文";
-    $("result-compare").textContent = showsOwn ? "對照原文" : "看我打的";
+    $("result-heading").textContent = showsOwn ? "What you typed" : "The original";
+    $("result-compare").textContent = showsOwn ? "Show original" : "Show mine";
     if (showsOwn) renderWritten($("result-text"), course.written);
     else $("result-text").textContent = article.text;
   };
@@ -135,7 +135,7 @@ function showResult({ article, course }: NonNullable<Run["writing"]>, seconds: s
   $("result-compare").onclick = toggle;
   // Rounded down, so 100% always means no mistakes.
   $("result-accuracy").textContent = `${Math.floor(course.accuracy * 100)}%`;
-  $("result-time").textContent = `${seconds} 秒`;
+  $("result-time").textContent = `${seconds} s`;
   $("result-detail").textContent = detail;
   show("result");
 }
@@ -193,7 +193,7 @@ mountCopyButton(
   window,
   copyMapButton,
   mapLink,
-  { copied: "已複製連結", failed: "無法複製，請改複製網址列" },
+  { copied: "Link copied!", failed: "Couldn't copy. Grab it from the address bar." },
   (link) => {
     // The failure can arrive late, after the player moved on to another map.
     if (run && !run.writing && link === mapLink()) history.replaceState(history.state, "", link);

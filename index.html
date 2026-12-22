@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,66 +10,66 @@
       <section class="menu" id="menu"></section>
       <section class="screen" id="reading" hidden>
         <h2 id="reading-title"></h2>
-        <p class="article-text" id="reading-text" lang="en"></p>
+        <p class="article-text" id="reading-text"></p>
         <p class="source" id="reading-source"></p>
-        <p>記住這篇文章。開始後就看不到了，要憑記憶把它打出來。</p>
+        <p>Burn this into your brain. Once you run, it's gone!</p>
         <div class="actions">
-          <button type="button" class="primary" id="reading-start">記好了，開始</button>
-          <button type="button" class="secondary" id="reading-menu">換一篇</button>
+          <button type="button" class="primary" id="reading-start">Got it, let's run!</button>
+          <button type="button" class="secondary" id="reading-menu">Different text</button>
         </div>
       </section>
       <section id="run" hidden>
         <header class="hud">
           <h1>TYPE RUN</h1>
           <dl class="stats">
-            <div><dt>時間</dt><dd id="stat-time">0.00</dd></div>
-            <div><dt>前進</dt><dd id="stat-progress">0</dd></div>
-            <div><dt>掉洞</dt><dd id="stat-falls">0</dd></div>
-            <div><dt>跳失敗</dt><dd id="stat-jump-fails">0</dd></div>
-            <div><dt>打錯</dt><dd id="stat-misses">0</dd></div>
+            <div><dt>Time</dt><dd id="stat-time">0.00</dd></div>
+            <div><dt>Progress</dt><dd id="stat-progress">0</dd></div>
+            <div><dt>Falls</dt><dd id="stat-falls">0</dd></div>
+            <div><dt>Failed jumps</dt><dd id="stat-jump-fails">0</dd></div>
+            <div><dt>Typos</dt><dd id="stat-misses">0</dd></div>
           </dl>
         </header>
         <div class="board">
-          <section class="viewport" id="viewport" aria-label="地圖">
+          <section class="viewport" id="viewport" aria-label="Map">
             <div class="track" id="track"></div>
             <p class="lock-badge" id="lock" hidden></p>
             <div class="finish-overlay" id="finish" hidden>
-              <p class="finish-title">完成！</p>
+              <p class="finish-title">You made it!</p>
               <p id="finish-detail"></p>
-              <button type="button" id="copy-map">複製這張地圖的連結</button>
-              <p class="hint">按 Enter 換一張新地圖</p>
+              <button type="button" id="copy-map">Copy link to this map</button>
+              <p class="hint">Press Enter for a new map</p>
             </div>
           </section>
           <aside class="guide" aria-labelledby="guide-title">
-            <h2 id="guide-title">障礙怎麼過</h2>
-            <p class="note" id="guide-note" hidden>打完一個字，三種障礙會並排。選原文接下來的那一個：空格、逗號或句號。</p>
+            <h2 id="guide-title">How to survive</h2>
+            <p class="note" id="guide-note" hidden>Finished a word? Pick what comes next in the text: space, comma or period.</p>
             <ul>
-              <li><span class="tile special ditch"></span><span><b>溝：按空白鍵</b>跳過去</span></li>
-              <li><span class="tile special low_barrier"></span><span><b>矮欄：按逗號 ,</b>從下面滑過去</span></li>
-              <li><span class="tile special wall"></span><span><b>牆：按句號 .</b>翻過去</span></li>
-              <li><span class="tile special high_barrier"><span class="taps">×2</span></span><span><b>欄杆：字母快速連打兩次</b>跳到後面一格</span></li>
-              <li><span class="tile trap"></span><span><b>洞：別踩</b>掉下去會鎖鍵盤 3 秒</span></li>
-              <li><span class="tile blocked"></span><span><b>紅斜紋：不能走</b>繞過去</span></li>
+              <li><span class="tile special ditch"></span><span><b>Ditch: press Space</b> and leap over it</span></li>
+              <li><span class="tile special low_barrier"></span><span><b>Low bar: press comma ,</b> and slide under</span></li>
+              <li><span class="tile special wall"></span><span><b>Wall: press period .</b> and climb over</span></li>
+              <li><span class="tile special high_barrier"><span class="taps">×2</span></span><span><b>Hurdle: double-tap its letter, fast!</b> You land one tile past it</span></li>
+              <li><span class="tile trap"></span><span><b>Hole: don't step in it!</b> Your keyboard freezes for 3 seconds</span></li>
+              <li><span class="tile blocked"></span><span><b>Red stripes: no entry.</b> Go around</span></li>
             </ul>
           </aside>
         </div>
         <div class="run-foot">
           <p class="help" id="help"></p>
-          <button type="button" class="secondary" id="run-menu">換難度</button>
+          <button type="button" class="secondary" id="run-menu">Change level</button>
         </div>
       </section>
       <section class="screen" id="result" hidden>
         <h2 id="result-heading"></h2>
-        <p class="article-text" id="result-text" lang="en"></p>
+        <p class="article-text" id="result-text"></p>
         <dl class="result-stats">
-          <div><dt>正確率</dt><dd id="result-accuracy"></dd></div>
-          <div><dt>時間</dt><dd id="result-time"></dd></div>
+          <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
+          <div><dt>Time</dt><dd id="result-time"></dd></div>
         </dl>
         <p class="source" id="result-detail"></p>
         <div class="actions">
-          <button type="button" class="primary" id="result-again">再玩一次</button>
+          <button type="button" class="primary" id="result-again">Run it again</button>
           <button type="button" class="secondary" id="result-compare"></button>
-          <button type="button" class="secondary" id="result-menu">換一篇</button>
+          <button type="button" class="secondary" id="result-menu">Different text</button>
         </div>
       </section>
     </main>

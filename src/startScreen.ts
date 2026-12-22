@@ -12,9 +12,9 @@ interface Choice {
 }
 
 const LEVELS: Record<ArticleLevel, { key: string; name: string; note: string; scenery: readonly Scenery[] }> = {
-  normal: { key: "N", name: "普通", note: "背約 15 個字", scenery: ["floor", "ditch"] },
-  hard: { key: "H", name: "困難", note: "背約 40 個字", scenery: ["ditch", "rail"] },
-  expert: { key: "X", name: "專家", note: "背約 80 個字", scenery: ["rail", "wall"] },
+  normal: { key: "N", name: "Normal", note: "Memorize ~15 words", scenery: ["floor", "ditch"] },
+  hard: { key: "H", name: "Hard", note: "Memorize ~40 words", scenery: ["ditch", "rail"] },
+  expert: { key: "X", name: "Expert", note: "Memorize ~80 words. Yikes.", scenery: ["rail", "wall"] },
 };
 
 /** Time for the runner to reach the picked letter before the screen changes. */
@@ -44,8 +44,8 @@ export class StartScreen {
       ...LEVELS[level],
       pick: () => this.showArticles(level),
     }));
-    this.show("打字母，選一條路開跑", [
-      { key: "E", name: "簡易", note: "看到什麼打什麼", scenery: ["floor", "hole"], pick: this.onEasy },
+    this.show("Hit a letter. Pick a lane. Run!", [
+      { key: "E", name: "Easy", note: "Type what you see", scenery: ["floor", "hole"], pick: this.onEasy },
       ...levels,
     ]);
   }
@@ -53,16 +53,16 @@ export class StartScreen {
   showArticles(level: ArticleLevel): void {
     const { name, scenery } = LEVELS[level];
     this.show(
-      `${name}：打字母，選一篇文章`,
+      `${name}: hit a letter, pick your text`,
       ARTICLES.filter((a) => a.level === level).map((article) => ({
         key: article.key,
         name: article.title,
-        note: `${wordCount(article.text)} 個字`,
+        note: `${wordCount(article.text)} words`,
         scenery,
         pick: () => this.onArticle(article),
       })),
     );
-    const back = element("button", "secondary menu-back", "換難度（Esc）");
+    const back = element("button", "secondary menu-back", "Change level (Esc)");
     back.type = "button";
     back.addEventListener("click", () => this.showLevels());
     this.root.append(back);
@@ -89,7 +89,7 @@ export class StartScreen {
   }
 
   private lane({ key, name, note, scenery }: Choice, i: number): HTMLElement {
-    const nameEl = element("span", /[a-z]/.test(name) ? "menu-name long" : "menu-name", name);
+    const nameEl = element("span", "menu-name", name);
     const label = element("span", "menu-label", nameEl, element("span", "menu-note", note));
     const button = element("button", "menu-choice", element("span", "menu-key", key), label);
     button.type = "button";
