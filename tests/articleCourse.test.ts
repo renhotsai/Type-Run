@@ -71,7 +71,7 @@ describe("ArticleCourse", () => {
     }
   });
 
-  it("always offers the next character exactly once, whatever way the player takes", () => {
+  it("offers the next character once, except at the edge, and never strands the player", () => {
     let seed = 7;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     for (let round = 0; round < 400; round++) {
@@ -81,7 +81,10 @@ describe("ArticleCourse", () => {
       while (!s.game.finished) {
         const targets = s.game.getTargets();
         const wrongKeys = targets.map((t) => t.tile.letter).filter((k) => k !== s.expected());
-        if (targets.length - wrongKeys.length !== 1) problems.push("next character not offered once");
+        const offered = targets.length - wrongKeys.length;
+        const { x } = s.game.player;
+        const isEdge = x === 0 || x === 4;
+        if (offered !== 1 && !(isEdge && offered === 0)) problems.push("next character not offered once");
         if (new Set(wrongKeys).size !== wrongKeys.length) problems.push("same key twice");
         if (s.right()?.tile.type === "trap") problems.push("right letter in a hole");
         if (wrongKeys.includes(last)) problems.push("last key moves on again");
@@ -127,6 +130,17 @@ describe("ArticleCourse", () => {
     }
   });
 
+  it("always offers the next character to a player without typos", () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const s = start(ARTICLES[seed % ARTICLES.length].text, seed);
+      while (!s.game.finished) {
+        if (!s.right()) throw new Error(`seed ${seed}: right key out of reach at row ${s.game.player.y}`);
+        s.step(s.right());
+      }
+      expect(s.course.accuracy).toBe(1);
+    }
+  });
+
   it("puts the right key in every column, and straight ahead as often as chance", () => {
     const straight = { right: 0, all: 0 };
     const perColumn = [0, 0, 0, 0, 0];
@@ -158,7 +172,7 @@ describe("ArticleCourse", () => {
       const { x, y } = s.game.player;
       for (const { tile } of s.game.getTargets()) {
         expect(tile.y).toBe(y + 1);
-        expect(Math.abs(tile.x - x)).toBeLessThanOrEqual(x === 0 || x === 4 ? 2 : 1);
+        expect(Math.abs(tile.x - x)).toBeLessThanOrEqual(1);
       }
       s.step(s.right());
     }
