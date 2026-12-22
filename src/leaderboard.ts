@@ -2,7 +2,7 @@ import { element } from "./dom";
 import { formatCost } from "./format";
 import type { KeyPress } from "./game";
 import { ServerError, fetchTop, postRun } from "./leaderboardApi";
-import { MAX_NAME_LENGTH, cleanName, type Entry, type Ticket } from "./leaderboardTypes";
+import { MAX_NAME_LENGTH, TOP_SIZE, cleanName, type Entry, type Ticket } from "./leaderboardTypes";
 import { lastName, playerId } from "./player";
 
 /** Before the name field takes the keyboard, so the last keys of the run don't end up in it. */
@@ -120,7 +120,8 @@ export class Leaderboard {
   private showList(board: string, entries: readonly Entry[]): void {
     if (!entries.length && !this.note.textContent) this.note.textContent = "Nobody here yet. Be the first!";
     this.list.replaceChildren(
-      ...entries.map(({ rank, name, cost, you }) =>
+      // A player further down is told their place in the note.
+      ...entries.filter((entry) => entry.rank <= TOP_SIZE).map(({ rank, name, cost, you }) =>
         element(
           "li",
           you ? "you" : "",
