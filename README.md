@@ -31,7 +31,7 @@ npm run build    # type check + production build
 - Striped tiles are blocked: go around.
 - Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
-- Hurdles (×2) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
+- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing.
 
@@ -40,7 +40,7 @@ In an article run:
 - The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right. At the edge there are only two ways.
 - One of the letters within reach is the next one in the article, always so if you make no mistakes. After a typo it can be out of reach from the edge, and costs you another. A wrong one still moves you on and leaves a typo.
 - At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. A wrong one still lets you past and leaves a typo.
-- Jumping a hurdle (×2) also writes the letter you land on. Capitals and the space after a comma or period are filled in too.
+- A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals and the space after a comma or period are filled in too.
 - Esc goes back to the article to start over.
 
 ## Layout

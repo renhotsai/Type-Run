@@ -108,6 +108,8 @@ export function mapCourse(map: GameMap): Course {
     rows: map.length,
     isFinishLine: (tile) => tile.y === map.finish.y && isWalkable(tile),
     targetsFrom: (pos) => getTargets(map, pos),
+    jumpWindowMs: 500,
+    jumpKey: () => null,
     moved: ({ landing }) => isFinish(map, landing),
     fell: () => {},
   };

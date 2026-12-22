@@ -86,7 +86,6 @@ body {
   color: var(--target-fg);
 }
 .tile.current { color: transparent; }
-.tile.current.filled { color: var(--current); }
 .tile .dir {
   position: absolute;
   top: 3px;

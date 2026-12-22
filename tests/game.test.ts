@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Game, JUMP_WINDOW_MS, TRAP_LOCK_MS } from "../src/game";
+import { Game, TRAP_LOCK_MS } from "../src/game";
 import { mapCourse, parseMap } from "../src/map";
+
+const JUMP_WINDOW_MS = 500;
 
 const rows = ["VWXYZ", "PQRST", "KLMNO", "FGHIJ", "ABCDE"];
 const make = () => new Game(mapCourse(parseMap(rows, { x: 2, y: 0 })), () => 0);

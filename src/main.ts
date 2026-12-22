@@ -91,6 +91,10 @@ function startRun(game: Game, seed: number, writing: Run["writing"], playable: b
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
   $("guide-note").hidden = !writing;
+  $("guide-hurdle-mark").textContent = writing ? "+D" : "×2";
+  $("guide-hurdle").textContent = writing
+    ? "Hurdle: type its letter and the next one, fast!"
+    : "Hurdle: double-tap its letter, fast!";
   $("run-text").hidden = !writing;
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";

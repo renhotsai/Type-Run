@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArticleCourse } from "../src/articleCourse";
 import { ARTICLES, wordCount } from "../src/articles";
-import { Game, JUMP_WINDOW_MS, TRAP_LOCK_MS } from "../src/game";
+import { Game, TRAP_LOCK_MS } from "../src/game";
 import { isBarrier } from "../src/map";
 import type { Target } from "../src/types";
 
@@ -13,7 +13,7 @@ function start(text = TEXT, seed = 1) {
   const game = new Game(course, () => clock.t);
   const step = (t: Target) => {
     const first = game.handleLetter(t.tile.letter);
-    return first.kind === "jump-start" ? game.handleLetter(t.tile.letter) : first;
+    return first.kind === "jump-start" ? game.handleLetter(course.jumpKey(t.tile)) : first;
   };
   const expected = () => text[Math.round(course.progress * text.length)]?.toUpperCase();
   const right = () => game.getTargets().find((t) => t.tile.letter === expected())!;
@@ -237,21 +237,26 @@ describe("ArticleCourse", () => {
     expect(s.game.stats.misses).toBe(1);
   });
 
-  it("a ×2 jump also writes the letter it lands on, and a failed jump writes nothing", () => {
+  it("a jump takes the letter on the barrier and the one behind it, and a failed jump writes nothing", () => {
     const s = playUntil((ts) => ts.find((t) => isBarrier(t.tile) && t.tile.y === 1)); // in the first word
     const at = Math.round(s.course.progress * TEXT.length);
     const before = s.course.written.length;
     s.game.handleLetter(s.target.tile.letter);
-    s.clock.t += JUMP_WINDOW_MS + 1;
+    s.clock.t += s.course.jumpWindowMs + 1;
     expect(s.game.update()?.kind).toBe("jump-fail");
     expect(s.course.written).toHaveLength(before);
-    s.step(s.target);
-    expect(s.course.written.slice(before)).toMatchObject([{}, { char: TEXT[at + 1], kind: "auto" }]);
-    expect(s.target.landing).toMatchObject({ filled: true, letter: TEXT[at + 1].toUpperCase() });
+    const next = TEXT[at + 1].toUpperCase();
+    expect(s.course.jumpKey(s.target.tile)).toBe(next);
+    s.game.handleLetter(s.target.tile.letter);
+    expect(s.game.handleLetter("Z")).toMatchObject({ kind: "jump-fail", reason: "wrong-key" });
+    expect(s.course.written).toHaveLength(before);
+    s.game.handleLetter(s.target.tile.letter);
+    expect(s.game.handleLetter(next).kind).toBe("move");
+    expect(s.course.written.slice(before)).toMatchObject([{}, { char: TEXT[at + 1], kind: "correct" }]);
     expect(s.game.player.y).toBe(s.target.tile.y + 1);
   });
 
-  it("puts no ×2 barrier on a word's last letter, where there is no letter to fill in", () => {
+  it("puts no ×2 barrier on a word's last letter, where no letter follows", () => {
     for (let seed = 0; seed < 300; seed++) {
       const { course } = start("At a.", seed);
       const rowsBeforeSymbol = course.tiles.filter((t) => t.obstacle && !isBarrier(t)).map((t) => t.y - 1);

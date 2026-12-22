@@ -1,4 +1,4 @@
-import { JUMP_WINDOW_MS, type Game, type MoveResult } from "./game";
+import type { Game, MoveResult } from "./game";
 import { isBarrier } from "./map";
 import { MAP_WIDTH, type Direction, type FloorTile, type SpecialAction } from "./types";
 
@@ -49,7 +49,7 @@ export class Renderer {
     track.replaceChildren(); // the previous run's map
     viewport.classList.remove("miss"); // or its flash plays again when the run appears
     viewport.style.setProperty("--tile", `${TILE}px`);
-    viewport.style.setProperty("--jump-window", `${JUMP_WINDOW_MS}ms`);
+    viewport.style.setProperty("--jump-window", `${game.course.jumpWindowMs}ms`);
     viewport.style.width = `${MAP_WIDTH * STEP - GAP + 2 * GAP}px`;
     viewport.style.height = `${VISIBLE_ROWS * STEP}px`;
 
@@ -95,7 +95,10 @@ export class Renderer {
     if (this.game.course.isFinishLine(tile)) el.classList.add("finish-line");
     el.style.transform = this.tileTransform(tile.x, tile.y);
     el.innerHTML = `<span class="letter"></span><span class="dir"></span>`;
-    if (isBarrier(tile)) el.insertAdjacentHTML("beforeend", `<span class="taps">×2</span>`);
+    if (isBarrier(tile)) {
+      const second = this.game.course.jumpKey(tile);
+      el.insertAdjacentHTML("beforeend", `<span class="taps">${second ? `+${second}` : "×2"}</span>`);
+    }
     const keyName = KEY_NAMES[tile.letter];
     if (keyName) {
       const keycap = document.createElement("span");
@@ -138,6 +141,12 @@ export class Renderer {
       if (t === this.game.pendingJump) {
         el.classList.add("armed");
         this.setTaps(el, 1);
+        if (this.game.course.jumpKey(t.tile)) {
+          // The second key is on the tile behind.
+          const landing = this.tiles.get(t.landing.id)!.el;
+          landing.classList.add("target");
+          this.highlighted.push(landing);
+        }
       }
     }
     this.syncLock();
@@ -149,10 +158,10 @@ export class Renderer {
     }
   }
 
-  /** Taps still needed, shown on jump tiles. */
+  /** Taps still needed, shown on barriers that take their own letter twice. */
   private setTaps(el: HTMLElement, n: number): void {
     const taps = el.querySelector(".taps");
-    if (taps) taps.textContent = `×${n}`;
+    if (taps?.textContent?.startsWith("×")) taps.textContent = `×${n}`;
   }
 
   /** Dim the board and count down while the keyboard is locked. Called every frame. */
@@ -172,8 +181,6 @@ export class Renderer {
     if (result.kind === "miss") {
       restartAnimation(this.viewport, "miss");
     } else if (result.kind === "move") {
-      const { el, tile } = this.tiles.get(`${this.game.player.x},${this.game.player.y}`)!;
-      el.classList.toggle("filled", !!tile.filled);
       const animation = BODY_ANIMATION[result.action];
       if (animation) this.animateBody(animation);
     } else if (result.kind === "fall") {

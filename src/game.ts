@@ -3,8 +3,6 @@ import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target }
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
 export const TRAP_LOCK_MS = 3000;
-/** The second tap of a jump must land within this time of the first. */
-export const JUMP_WINDOW_MS = 500;
 
 export type JumpFail = { kind: "jump-fail"; reason: "wrong-key" | "timeout"; tile: FloorTile };
 
@@ -80,7 +78,7 @@ export class Game {
 
   /** Call every frame: fails a pending jump once its time window has passed. */
   update(): JumpFail | null {
-    if (!this.jump || this.now() - this.jump.startedAt <= JUMP_WINDOW_MS) return null;
+    if (!this.jump || this.now() - this.jump.startedAt <= this.course.jumpWindowMs) return null;
     return this.failJump(this.jump.target.tile, "timeout");
   }
 
@@ -93,7 +91,8 @@ export class Game {
 
     if (this.jump) {
       const { target } = this.jump;
-      return target.tile.letter === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
+      const second = this.course.jumpKey(target.tile) ?? target.tile.letter;
+      return second === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
     }
 
     const target = this.targets.find((t) => t.tile.letter === letter);

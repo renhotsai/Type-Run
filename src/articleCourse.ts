@@ -27,8 +27,7 @@ const WORD_END_KEYS = Object.keys(WORD_END);
  * One character the player wrote.
  *  - wrong: stands in for the right letter
  *  - extra: a fall; the right character still has to follow
- *  - auto: filled in for the player: the space after a comma or period, and the
- *    letter a ×2 jump lands on
+ *  - auto: filled in for the player: the space after a comma or period
  */
 export interface Written {
   char: string;
@@ -44,6 +43,8 @@ export interface Written {
  */
 export class ArticleCourse implements Course {
   readonly keys = /^[A-Z ,.]$/;
+  /** Two different keys take longer than a double tap. */
+  readonly jumpWindowMs = 1000;
   readonly written: Written[] = [];
   private map: GameMap;
   /** Index in the text of the character each row asks for; -1 for clear floor. */
@@ -63,7 +64,6 @@ export class ArticleCourse implements Course {
   restart(): Point {
     this.pos = this.map.start;
     this.written.length = 0;
-    for (const tile of this.map.tiles) delete tile.filled;
     return this.pos;
   }
 
@@ -113,12 +113,16 @@ export class ArticleCourse implements Course {
     return targets;
   }
 
+  /** The letter behind it, so a jump types the word like any other two steps. */
+  jumpKey(barrier: FloorTile): string {
+    return getTile(this.map, barrier.x, barrier.y + 1)!.letter;
+  }
+
   moved({ tile, landing }: Target): boolean {
     this.write(tile, tile.letter === this.keyAt(tile.y) ? "correct" : "wrong");
     const after = this.charAtRow[tile.y] + 1;
     if (isBarrier(tile)) {
-      this.written.push({ char: this.text[after], kind: "auto" });
-      landing.filled = true;
+      this.write(landing, "correct");
     } else if (tile.letter in WORD_END && this.text[after] === " ") {
       this.written.push({ char: " ", kind: "auto" });
     }
@@ -189,7 +193,7 @@ export class ArticleCourse implements Course {
     const below = range(0, MAP_WIDTH).map((x) => getTile(this.map, x, y - 1)!);
     const right = this.keyAt(y);
 
-    // A ×2 jump lands on the letter it fills in, so that has to be the right one.
+    // A jump is finished with the letter it lands on, so that has to be the right one.
     const landings = below.filter(isBarrier).map((t) => t.x);
     const columns = pick(this.rightColumns().filter((group) => landings.every((x) => group.includes(x))), rng);
     this.stepFlawless(columns);
@@ -223,8 +227,8 @@ export class ArticleCourse implements Course {
         if (this.leavesChoice(row)) tile.letter = "";
         else tile.type = "normal";
       } else if (roll > 1 - BARRIER_CHANCE && !endsWord && !landings.includes(tile.x) && !(isRight && isDouble)) {
-        // Not on a word's last letter, since nothing is filled in for a symbol, nor on
-        // the second of a double letter, where ×2 would make three taps in a row.
+        // Not on a word's last letter, where a symbol follows, nor on
+        // the second of a double letter, to keep the same key from coming three times in a row.
         const barriers = [...row.filter(isBarrier), tile].map((t) => t.x);
         if (!this.rightColumns().some((group) => barriers.every((x) => group.includes(x)))) continue;
         tile.type = "special";
