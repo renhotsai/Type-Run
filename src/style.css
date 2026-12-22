@@ -229,6 +229,7 @@ body {
 .finish-overlay[hidden] { display: none; }
 .finish-title { font-size: 36px; font-weight: 800; margin: 0; color: #7ee787; }
 .finish-overlay p { margin: 0; }
+.finish-overlay button { justify-self: center; margin: 12px 0; }
 .hint, .help { color: #8a93ab; font-size: 14px; }
 
 .keyboard-gate {
@@ -249,8 +250,9 @@ body {
 .keyboard-gate-icon { font-size: 56px; margin: 0; }
 .keyboard-gate h2 { margin: 0; font-size: 24px; max-width: 22ch; }
 .keyboard-gate p { margin: 0; color: #8a93ab; max-width: 32ch; line-height: 1.5; }
-.keyboard-gate button {
-  margin-top: 8px;
+.keyboard-gate button { margin-top: 8px; }
+.keyboard-gate button,
+.finish-overlay button {
   padding: 12px 24px;
   border: 0;
   border-radius: 10px;

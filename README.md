@@ -2,7 +2,7 @@
 
 A typing runner: type the single letter on the next floor tile to move one step forward, left or right.
 
-Design doc: TYPE RUN 遊戲企劃書 v0.8. It is currently a hand-made obstacle course, used to test the obstacles before maps are generated.
+Design doc: TYPE RUN 遊戲企劃書 v0.8. Every run is a new map generated from a seed; the finish screen has a link to that exact map to share.
 
 ## Play
 
@@ -26,7 +26,7 @@ npm run build    # type check + production build
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
 - Barriers (×2) need the same letter twice within 0.5 seconds. A wrong key or a slow second tap fails the jump and you stay put.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
-- Esc restarts at any time, Enter restarts after finishing.
+- Esc starts a new map at any time, Enter starts one after finishing.
 
 ## Layout
 
@@ -34,7 +34,8 @@ npm run build    # type check + production build
 | --- | --- |
 | `src/types.ts` | Data model from design doc §9 (tiles, obstacles, map, player) |
 | `src/map.ts` | Map parsing, legal targets, validation (letter uniqueness, BFS reachability, dead ends) |
-| `src/maps/obstacleMap.ts` | Hand-made 5 × 40 obstacle course |
+| `src/generator.ts` | Seed → 5 × 40 map: obstacles that get denser, then letters |
+| `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/game.ts` | Pure game logic: letter → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/input.ts` | Keyboard → A–Z, auto-repeat filtering, no cooldown |
 | `src/render.ts` | DOM renderer; CSS transitions never block input |

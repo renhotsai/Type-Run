@@ -1,3 +1,5 @@
+import { mountCopyButton } from "./copyButton";
+
 /**
  * "Needs a physical keyboard" gate for phones and keyboardless tablets (issue #5).
  *
@@ -85,19 +87,9 @@ export function mountKeyboardGate(win: Window, overlay: HTMLElement, copyButton:
   win.addEventListener("keydown", onKeydown, true);
   win.addEventListener("keyup", onKeyup, true);
 
-  const label = copyButton.textContent;
-  let resetTimer: number | undefined;
-  copyButton.addEventListener("click", async () => {
-    let text: string;
-    try {
-      await win.navigator.clipboard.writeText(win.location.href);
-      text = "Link copied!";
-    } catch {
-      text = "Couldn't copy — copy the address bar instead";
-    }
-    copyButton.textContent = text;
-    win.clearTimeout(resetTimer);
-    resetTimer = win.setTimeout(() => (copyButton.textContent = label), 2500);
+  mountCopyButton(win, copyButton, () => win.location.href, {
+    copied: "Link copied!",
+    failed: "Couldn't copy — copy the address bar instead",
   });
   return gate;
 }
