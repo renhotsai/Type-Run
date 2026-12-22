@@ -21,12 +21,16 @@ function start(text = TEXT, seed = 1) {
   return { clock, course, game, step, expected, right, written };
 }
 
+/** An obstacle at a word's end that isn't what the text has there. */
+const wrongSymbol = (s: ReturnType<typeof start>) =>
+  s.game.getTargets().find((t) => /[ ,.]/.test(t.tile.letter) && t.tile.letter !== s.expected());
+
 /** Play until `find` gives a target, taking the right step meanwhile. */
-function playUntil(find: (targets: readonly Target[]) => Target | undefined) {
+function playUntil(find: (targets: readonly Target[], s: ReturnType<typeof start>) => Target | undefined) {
   for (let seed = 0; seed < 200; seed++) {
     const s = start(TEXT, seed);
     while (!s.game.finished) {
-      const target = find(s.game.getTargets());
+      const target = find(s.game.getTargets(), s);
       if (target) return { ...s, target };
       s.step(s.right());
     }
@@ -81,7 +85,7 @@ describe("ArticleCourse", () => {
         if (new Set(wrongKeys).size !== wrongKeys.length) problems.push("same key twice");
         if (s.right()?.tile.type === "trap") problems.push("right letter in a hole");
         if (wrongKeys.includes(last)) problems.push("last key moves on again");
-        const open = targets.filter((t) => t.tile.type !== "trap" && !t.solid);
+        const open = targets.filter((t) => t.tile.type !== "trap");
         const target = open[random(open.length)];
         last = target.tile.letter;
         const from = { ...s.game.player };
@@ -118,7 +122,7 @@ describe("ArticleCourse", () => {
       // Far enough to fill the screen, or up to the finish line.
       const last = Math.max(...s.course.tiles.map((t) => t.y));
       expect(last).toBeGreaterThanOrEqual(Math.min(s.game.player.y + 7, s.course.rows - 1));
-      const targets = s.game.getTargets().filter((t) => t.tile.type !== "trap" && !t.solid);
+      const targets = s.game.getTargets().filter((t) => t.tile.type !== "trap");
       s.step(targets[s.game.player.y % targets.length]);
     }
   });
@@ -180,18 +184,24 @@ describe("ArticleCourse", () => {
     expect(s.right()).toBeDefined();
   });
 
-  it("puts the three obstacles side by side at a word's end; a wrong one throws the player back", () => {
-    const s = playUntil((ts) => ts.find((t) => t.solid));
+  it("puts the three obstacles side by side at a word's end; a wrong one is passed too and leaves a typo", () => {
+    const s = playUntil((_, s) => wrongSymbol(s));
     const targets = s.game.getTargets();
     const row = s.course.tiles.filter((t) => t.y === targets[0].tile.y);
     expect([...new Set(row.map((t) => t.letter))].sort()).toEqual([" ", ",", "."]);
-    const pos = { ...s.game.player };
-    expect(s.step(s.target).kind).toBe("bump");
-    expect(s.game.player).toMatchObject({ x: pos.x, y: pos.y });
-    expect(s.game.lockRemainingMs).toBe(0);
-    expect(s.course.written.at(-1)).toEqual({ char: s.target.tile.letter, kind: "extra" });
-    expect(s.game.stats.bumps).toBe(1);
-    expect(s.step(s.right())).toMatchObject({ kind: "move", action: "jump" });
+    expect(s.expected()).toBe(" ");
+    expect(s.step(s.target)).toMatchObject({ kind: "move", action: s.target.tile.obstacle!.action });
+    expect(s.game.player).toMatchObject({ x: s.target.tile.x, y: s.target.tile.y + 1 });
+    expect(s.course.written.at(-1)).toEqual({ char: s.target.tile.letter, kind: "wrong" });
+    expect(s.expected()).toBe("G"); // on to the next word
+  });
+
+  it("passes all three obstacles anywhere, also the last period, and keeps the space after a missed comma", () => {
+    const s = start();
+    while (!s.game.finished) expect(s.step(wrongSymbol(s) ?? s.right()).kind).toBe("move");
+    expect(s.course.written.filter((w) => w.kind === "wrong")).toHaveLength(5);
+    expect(s.course.written.filter((w) => w.kind === "auto" && w.char === " ")).toHaveLength(2);
+    expect(s.written()).toHaveLength(TEXT.length);
   });
 
   it("fills in the space after a comma, and gives each symbol its own move", () => {
@@ -236,7 +246,7 @@ describe("ArticleCourse", () => {
   });
 
   it("counts accuracy over what was written, without what was filled in", () => {
-    const s = playUntil((ts) => ts.find((t) => t.solid));
+    const s = playUntil((_, s) => wrongSymbol(s));
     s.step(s.target);
     while (!s.game.finished) s.step(s.right());
     const typed = s.course.written.filter((w) => w.kind !== "auto").length;

@@ -21,7 +21,6 @@ export type MoveResult =
       finished: boolean;
     }
   | { kind: "fall"; tile: FloorTile }
-  | { kind: "bump"; tile: FloorTile }
   | { kind: "jump-start"; tile: FloorTile }
   | JumpFail;
 
@@ -31,8 +30,6 @@ export interface RunStats {
   misses: number;
   falls: number;
   jumpFails: number;
-  /** Wrong obstacles run into at a word's end. */
-  bumps: number;
   startedAt: number | null;
   finishedAt: number | null;
 }
@@ -56,7 +53,7 @@ export class Game {
   reset(): void {
     const start = this.course.restart();
     this.player = { x: start.x, y: start.y, score: 0, combo: 0, bestCombo: 0 };
-    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, bumps: 0, startedAt: null, finishedAt: null };
+    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
     this.jump = null;
     this.lockedUntil = -Infinity;
     this.refreshTargets();
@@ -115,12 +112,6 @@ export class Game {
       this.lockedUntil = this.now() + TRAP_LOCK_MS;
       this.course.fell(target);
       return { kind: "fall", tile };
-    }
-    if (target.solid) {
-      this.stats.bumps++;
-      this.player.combo = 0;
-      this.course.bumped(target);
-      return { kind: "bump", tile };
     }
     if (isBarrier(tile)) {
       this.jump = { target, startedAt: this.now() };

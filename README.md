@@ -39,7 +39,7 @@ In an article run:
 
 - The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right.
 - One of the letters within reach is the next one in the article. A wrong one still moves you on and leaves a typo.
-- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. The wrong one throws you back and leaves a typo.
+- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. A wrong one still lets you past and leaves a typo.
 - Jumping a hurdle (×2) also writes the letter you land on. Capitals and the space after a comma or period are filled in too.
 - Esc goes back to the article to start over.
 

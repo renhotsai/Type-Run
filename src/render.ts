@@ -11,7 +11,7 @@ const PLAYER_ROW_OFFSET = 2;
 
 /** How the player's body moves past each kind of obstacle. */
 const BODY_ANIMATION: Partial<Record<SpecialAction, BodyAnimation>> = { jump: "hop", slide: "slide", climb: "climb" };
-const BODY_ANIMATIONS = ["hop", "slide", "climb", "fall", "bump"] as const;
+const BODY_ANIMATIONS = ["hop", "slide", "climb", "fall"] as const;
 type BodyAnimation = (typeof BODY_ANIMATIONS)[number];
 
 interface DrawnTile {
@@ -173,12 +173,11 @@ export class Renderer {
       restartAnimation(el, "hit");
       const animation = BODY_ANIMATION[result.action];
       if (animation) this.animateBody(animation);
-    } else if (result.kind === "fall" || result.kind === "bump") {
+    } else if (result.kind === "fall") {
       const { x, y } = this.game.player;
       this.body.style.setProperty("--dx", `${(result.tile.x - x) * STEP}px`);
       this.body.style.setProperty("--dy", `${(y - result.tile.y) * STEP}px`);
       this.animateBody(result.kind);
-      if (result.kind === "bump") restartAnimation(this.tiles.get(result.tile.id)!.el, "bumped");
     } else if (result.kind === "jump-fail") {
       restartAnimation(this.tiles.get(result.tile.id)!.el, "jump-fail");
     }

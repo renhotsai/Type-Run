@@ -237,7 +237,6 @@ body {
   background-repeat: no-repeat;
   box-shadow: 0 5px 0 #7a3f30;
 }
-.tile.bumped { animation: jump-fail-glow 320ms ease-out; }
 
 .player {
   transition: transform 110ms ease-out;
@@ -271,10 +270,6 @@ body {
 .player-body.climb { animation: climb 240ms ease-out; }
 @keyframes climb {
   35%, 60% { transform: translateY(-8px) scale(1.3); background: rgb(79 209 197 / 0.6); }
-}
-.player-body.bump { animation: bump 260ms ease-out; }
-@keyframes bump {
-  35% { transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.4)); border-color: var(--miss); }
 }
 
 .viewport.locked .tile { filter: grayscale(0.9) brightness(0.55); }

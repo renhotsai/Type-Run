@@ -110,7 +110,6 @@ export function mapCourse(map: GameMap): Course {
     targetsFrom: (pos) => getTargets(map, pos),
     moved: ({ landing }) => isFinish(map, landing),
     fell: () => {},
-    bumped: () => {},
   };
 }
 

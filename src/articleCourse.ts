@@ -25,7 +25,7 @@ const WORD_END_KEYS = Object.keys(WORD_END);
 /**
  * One character the player wrote.
  *  - wrong: stands in for the right letter
- *  - extra: a fall or a wrong obstacle; the right character still has to follow
+ *  - extra: a fall; the right character still has to follow
  *  - auto: filled in for the player: the space after a comma or period, and the
  *    letter a ×2 jump lands on
  */
@@ -102,8 +102,7 @@ export class ArticleCourse implements Course {
       if (tile.type === "trap") {
         targets.push({ direction, tile, landing: getTile(this.map, pos.x, pos.y)! });
       } else if (tile.obstacle) {
-        const solid = tile.letter in WORD_END && tile.letter !== this.keyAt(tile.y);
-        targets.push({ direction, tile, landing: getTile(this.map, tile.x, tile.y + 1)!, solid });
+        targets.push({ direction, tile, landing: getTile(this.map, tile.x, tile.y + 1)! });
       } else {
         targets.push({ direction, tile, landing: tile });
       }
@@ -125,10 +124,6 @@ export class ArticleCourse implements Course {
   }
 
   fell({ tile }: Target): void {
-    this.write(tile, "extra");
-  }
-
-  bumped({ tile }: Target): void {
     this.write(tile, "extra");
   }
 

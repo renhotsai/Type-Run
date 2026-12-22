@@ -67,8 +67,6 @@ export interface Target {
   tile: FloorTile;
   /** Where the player ends up: past a barrier, back where they were for a trap hole. */
   landing: FloorTile;
-  /** The wrong obstacle at a word's end: the player runs into it and stays put. */
-  solid?: boolean;
 }
 
 /** Where a run takes place. The game asks it what can be typed and tells it what happened. */
@@ -87,5 +85,4 @@ export interface Course {
   /** The player landed. Returns true when that ends the run. */
   moved(target: Target): boolean;
   fell(target: Target): void;
-  bumped(target: Target): void;
 }
