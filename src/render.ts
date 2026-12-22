@@ -35,6 +35,11 @@ const ARROW_AHEAD: Record<Direction, string> = { left: "↖", forward: "↑", ri
  */
 export class Renderer {
   private tiles = new Map<string, DrawnTile>();
+  /**
+   * One element, and one layer, per row. When all tiles shared the track's layer,
+   * dropping the row behind moved that layer's edge and Safari flashed on every key.
+   */
+  private rows = new Map<number, HTMLElement>();
   private player: HTMLElement;
   /** Inner element, so hop / fall animations don't fight the position transform. */
   private body: HTMLElement;
@@ -62,9 +67,23 @@ export class Renderer {
     this.sync(true);
   }
 
-  private tileTransform(x: number, y: number): string {
-    // y grows forward = upward on screen; row 0 is the bottom row before the camera moves.
-    return `translate(${GAP + x * STEP}px, ${(VISIBLE_ROWS - 1 - y) * STEP}px)`;
+  /** y grows forward = upward on screen; row 0 is the bottom row before the camera moves. */
+  private rowTop(y: number): number {
+    return (VISIBLE_ROWS - 1 - y) * STEP;
+  }
+
+  private rowFor(y: number): HTMLElement {
+    let row = this.rows.get(y);
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "row";
+      // Half a gap above and below the tiles, for the rings around them.
+      row.style.height = `${STEP}px`;
+      row.style.transform = `translateY(${this.rowTop(y) - GAP / 2}px)`;
+      this.track.insertBefore(row, this.player);
+      this.rows.set(y, row);
+    }
+    return row;
   }
 
   /** Match the drawn tiles to the course, which can add, drop and relabel them as the run goes. */
@@ -74,6 +93,11 @@ export class Renderer {
       if (current.has(drawn.tile)) continue;
       drawn.el.remove();
       this.tiles.delete(id);
+      const row = this.rows.get(drawn.tile.y)!;
+      if (!row.childElementCount) {
+        row.remove();
+        this.rows.delete(drawn.tile.y);
+      }
     }
     for (const tile of current) {
       const drawn = this.tiles.get(tile.id) ?? this.addTile(tile);
@@ -93,7 +117,7 @@ export class Renderer {
     el.className = `tile ${tile.type}`;
     if (tile.obstacle) el.classList.add(tile.obstacle.type);
     if (this.game.course.isFinishLine(tile)) el.classList.add("finish-line");
-    el.style.transform = this.tileTransform(tile.x, tile.y);
+    el.style.transform = `translate(${GAP + tile.x * STEP}px, ${GAP / 2}px)`;
     el.innerHTML = `<span class="letter"></span><span class="dir"></span>`;
     if (isBarrier(tile)) {
       const second = this.game.course.jumpKey(tile);
@@ -106,7 +130,7 @@ export class Renderer {
       keycap.textContent = keyName;
       el.append(keycap);
     }
-    this.track.insertBefore(el, this.player);
+    this.rowFor(tile.y).append(el);
     const drawn = { tile, el, type: tile.type, letter: "" };
     this.tiles.set(tile.id, drawn);
     return drawn;
@@ -118,7 +142,7 @@ export class Renderer {
     this.viewport.classList.toggle("instant", instant);
     this.syncTiles();
 
-    this.player.style.transform = this.tileTransform(player.x, player.y);
+    this.player.style.transform = `translate(${GAP + player.x * STEP}px, ${this.rowTop(player.y)}px)`;
 
     // Camera: keep the player PLAYER_ROW_OFFSET rows above the bottom, clamped to the map.
     const bottomRow = Math.max(0, Math.min(player.y - PLAYER_ROW_OFFSET, course.rows - VISIBLE_ROWS));

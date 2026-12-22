@@ -59,6 +59,13 @@ body {
   will-change: transform; /* keeps its own layer, so less repainting when a move starts and ends */
 }
 
+.row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  contain: strict; /* nothing inside can change the size of its layer */
+  will-change: transform;
+}
+
 .tile, .player {
   position: absolute;
   top: 0;
