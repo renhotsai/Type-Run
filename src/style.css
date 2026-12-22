@@ -305,6 +305,30 @@ body {
 }
 .lock-badge[hidden] { display: none; }
 
+/* What just happened to the result: "+1 s", "−10", "×1.5!". Behind the player, so it never covers the next letters. */
+.pop {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  margin: 0;
+  text-align: center;
+  color: #7ee787;
+  font-size: 40px;
+  font-weight: 800;
+  text-shadow: 0 2px 8px #000, 0 0 3px #000;
+  opacity: 0;
+  pointer-events: none;
+}
+.pop.bad { color: var(--miss); }
+.pop.show { animation: pop 700ms ease-out; }
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  15%, 55% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-30px); }
+}
+
 .viewport.instant .track,
 .viewport.instant .player { transition: none; }
 
@@ -321,6 +345,8 @@ body {
 .finish-overlay[hidden] { display: none; }
 .finish-title { font-size: 36px; font-weight: 800; margin: 0; color: #7ee787; }
 .finish-overlay p { margin: 0; }
+.finish-overlay .finish-result { font-size: 64px; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+#finish-hint { margin-top: 8px; }
 .finish-overlay button { justify-self: center; margin: 12px 0; }
 .hint, .help { color: #8a93ab; font-size: 14px; }
 
@@ -400,9 +426,17 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 .article-text .typo { color: var(--miss); text-decoration: underline; text-underline-offset: 4px; }
 .article-text .typo.space { background: rgb(255 93 115 / 0.35); }
 .source { color: #8a93ab; font-size: 14px; }
-.result-stats { display: flex; gap: 32px; margin: 0; }
+.result-time { text-align: center; }
+.result-time h2 { font-size: 18px; color: #8a93ab; }
+#result-time { font-size: clamp(72px, 18vw, 120px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#result-sum { font-size: 20px; }
+.penalty { color: var(--miss); }
+.reasons { display: block; margin-top: 4px; font-size: 15px; color: #b4bdd4; }
+#result h3 { margin: 0; font-size: 18px; }
+#result .actions { justify-content: center; }
+.result-stats { display: flex; justify-content: center; gap: 40px; margin: 0; text-align: center; }
 .result-stats dt { font-size: 14px; color: #8a93ab; }
-.result-stats dd { margin: 0; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.result-stats dd { margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .secondary {
   padding: 12px 18px;

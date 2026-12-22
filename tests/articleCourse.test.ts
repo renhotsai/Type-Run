@@ -66,7 +66,7 @@ describe("ArticleCourse", () => {
       const s = start(text);
       while (!s.game.finished) expect(s.step(s.right()).kind).toBe("move");
       expect(s.written()).toBe(text);
-      expect(s.course.accuracy).toBe(1);
+      expect(s.game.accuracy).toBe(1);
       expect(s.course.progress).toBe(1);
     }
   });
@@ -137,7 +137,7 @@ describe("ArticleCourse", () => {
         if (!s.right()) throw new Error(`seed ${seed}: right key out of reach at row ${s.game.player.y}`);
         s.step(s.right());
       }
-      expect(s.course.accuracy).toBe(1);
+      expect(s.game.accuracy).toBe(1);
     }
   });
 
@@ -264,12 +264,12 @@ describe("ArticleCourse", () => {
     }
   });
 
-  it("counts accuracy over what was written, without what was filled in", () => {
+  it("counts accuracy over the keys pressed, without what was filled in", () => {
     const s = playUntil((_, s) => wrongSymbol(s));
     s.step(s.target);
     while (!s.game.finished) s.step(s.right());
     const typed = s.course.written.filter((w) => w.kind !== "auto").length;
     expect(typed).toBeLessThan(TEXT.length);
-    expect(s.course.accuracy).toBeCloseTo((typed - 1) / typed);
+    expect(s.game.accuracy).toBeCloseTo((typed - 1) / typed);
   });
 });

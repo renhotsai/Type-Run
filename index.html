@@ -22,11 +22,12 @@
         <header class="hud">
           <h1>TYPE RUN</h1>
           <dl class="stats">
-            <div><dt>Time</dt><dd id="stat-time">0.00</dd></div>
-            <div><dt>Progress</dt><dd id="stat-progress">0</dd></div>
-            <div><dt>Falls</dt><dd id="stat-falls">0</dd></div>
-            <div><dt>Failed jumps</dt><dd id="stat-jump-fails">0</dd></div>
-            <div><dt>Missed keys</dt><dd id="stat-misses">0</dd></div>
+            <div><dt id="stat-time-label"></dt><dd id="stat-time"></dd></div>
+            <div data-mode="race"><dt>Penalty</dt><dd id="stat-penalty"></dd></div>
+            <div data-mode="race"><dt>Progress</dt><dd id="stat-progress"></dd></div>
+            <div data-mode="score"><dt>Score</dt><dd id="stat-score"></dd></div>
+            <div data-mode="score"><dt>Combo</dt><dd id="stat-combo"></dd></div>
+            <div><dt>Falls</dt><dd id="stat-falls"></dd></div>
           </dl>
         </header>
         <div class="board">
@@ -37,16 +38,19 @@
           <section class="viewport" id="viewport" aria-label="Map">
             <div class="track" id="track"></div>
             <p class="lock-badge" id="lock" hidden></p>
+            <p class="pop" id="pop" aria-hidden="true"></p>
             <div class="finish-overlay" id="finish" hidden>
-              <p class="finish-title">You made it!</p>
+              <p class="finish-title" id="finish-title"></p>
+              <p class="finish-result" id="finish-result"></p>
+              <p id="finish-sum"></p>
               <p id="finish-detail"></p>
               <button type="button" id="copy-map">Copy link to this map</button>
-              <p class="hint">Press Enter for a new map</p>
+              <p class="hint" id="finish-hint"></p>
             </div>
           </section>
           <aside class="guide" aria-labelledby="guide-title">
             <h2 id="guide-title">How to survive</h2>
-            <p class="note" id="guide-note" hidden>Finished a word? Pick what comes next in the text: space, comma or period. A wrong pick still gets you through, but leaves a typo.</p>
+            <p class="note" id="guide-note"></p>
             <ul>
               <li><span class="tile special ditch"></span><span><b>Ditch: press Space</b> and leap over it</span></li>
               <li><span class="tile special low_barrier"></span><span><b>Low bar: press comma ,</b> and slide under</span></li>
@@ -63,13 +67,18 @@
         </div>
       </section>
       <section class="screen" id="result" hidden>
-        <h2 id="result-heading"></h2>
-        <p class="article-text" id="result-text"></p>
+        <div class="result-time">
+          <h2>Your time</h2>
+          <p id="result-time"></p>
+          <p id="result-sum"></p>
+        </div>
         <dl class="result-stats">
           <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
-          <div><dt>Time</dt><dd id="result-time"></dd></div>
+          <div><dt>Keys per minute</dt><dd id="result-cpm"></dd></div>
+          <div><dt>Falls</dt><dd id="result-falls"></dd></div>
         </dl>
-        <p class="source" id="result-detail"></p>
+        <h3 id="result-heading"></h3>
+        <p class="article-text" id="result-text"></p>
         <div class="actions">
           <button type="button" class="primary" id="result-again">Run it again</button>
           <button type="button" class="secondary" id="result-compare"></button>

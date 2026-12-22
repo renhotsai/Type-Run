@@ -1,10 +1,6 @@
 import { mulberry32, range, shuffled, type Rng } from "./generator";
-import { SYMBOL_OBSTACLES, getTile, isBarrier } from "./map";
+import { SYMBOL_OBSTACLES, getTile, isBarrier, tilesAround } from "./map";
 import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
-
-/** Rows around the player that are drawn; a long article has hundreds. */
-const DRAWN_BEHIND = 8; // the camera stops at the end while the player walks on
-const DRAWN_AHEAD = 12;
 
 /** Chances inside a word: a hole or a block on a wrong letter, a ×2 barrier on any. */
 const HOLE_CHANCE = 0.22;
@@ -72,8 +68,11 @@ export class ArticleCourse implements Course {
   }
 
   get tiles(): readonly FloorTile[] {
-    const from = Math.max(0, this.pos.y - DRAWN_BEHIND);
-    return this.map.tiles.slice(from * MAP_WIDTH, (this.pos.y + DRAWN_AHEAD + 1) * MAP_WIDTH);
+    return tilesAround(this.map, this.pos.y);
+  }
+
+  get typos(): number {
+    return this.written.filter((w) => w.kind === "wrong").length;
   }
 
   /** Index in the text of the next character to type; its length at the end. */
@@ -84,12 +83,6 @@ export class ArticleCourse implements Course {
   /** How much of the article is behind the player, 0 to 1. */
   get progress(): number {
     return this.next / this.text.length;
-  }
-
-  /** Correct characters out of everything the player wrote, 0 to 1. */
-  get accuracy(): number {
-    const typed = this.written.filter((w) => w.kind !== "auto");
-    return typed.length ? typed.filter((w) => w.kind === "correct").length / typed.length : 1;
   }
 
   isFinishLine(tile: FloorTile): boolean {

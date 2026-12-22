@@ -4,13 +4,14 @@ import type { Article, ArticleLevel } from "./articles";
 import { renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
 import { Game, type MoveResult } from "./game";
-import { generateMap } from "./generator";
+import { generateMap, generateScoreMap } from "./generator";
 import { LetterInput } from "./input";
 import { mountKeyboardGate } from "./keyboardGate";
 import { mapCourse, validateMap } from "./map";
-import { Renderer } from "./render";
+import { Renderer, restartAnimation } from "./render";
+import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
-import { StartScreen } from "./startScreen";
+import { StartScreen, type EasyMode } from "./startScreen";
 
 const $ = (id: string) => document.getElementById(id)!;
 // Registered first (capture phase) so the unlocking key never reaches the game.
@@ -18,10 +19,11 @@ mountKeyboardGate(window, $("keyboard-gate"), $("keyboard-gate-copy") as HTMLBut
 
 const stat = {
   time: $("stat-time"),
+  penalty: $("stat-penalty"),
   progress: $("stat-progress"),
+  score: $("stat-score"),
+  combo: $("stat-combo"),
   falls: $("stat-falls"),
-  jumpFails: $("stat-jump-fails"),
-  misses: $("stat-misses"),
 };
 const finishEl = $("finish");
 
@@ -29,9 +31,12 @@ interface Run {
   game: Game;
   renderer: Renderer;
   seed: number;
+  mode: EasyMode;
   /** Set when the run writes an article, null on a random map. */
   writing: { article: Article; course: ArticleCourse } | null;
   playable: boolean;
+  /** As of the last key, to tell what the next one changed. */
+  shown: { mistakes: number; score: number; multiplier: number };
 }
 
 const SCREENS = ["menu", "reading", "run", "result"] as const;
@@ -60,14 +65,14 @@ function forgetSharedMap(): void {
   history.replaceState(history.state, "", urlWithoutSeed(location.href));
 }
 
-function startEasy(seed = randomSeed()): void {
-  const map = generateMap(seed);
+function startEasy(mode: EasyMode, seed = randomSeed()): void {
+  const map = mode === "score" ? generateScoreMap(seed) : generateMap(seed);
   const { ok, errors } = validateMap(map);
   if (!ok) console.error(`Map ${seed} failed validation`, errors);
   $("help").textContent = ok
     ? "Type a glowing letter to move forward, left or right. Esc for a new map."
     : "Oops, this map is broken. Press Esc for a new one.";
-  startRun(new Game(mapCourse(map)), seed, null, ok);
+  startRun(new Game(mapCourse(map), undefined, mode === "score" ? SCORE_RUN_MS : null), seed, mode, null, ok);
 }
 
 function openReading(article: Article): void {
@@ -83,14 +88,21 @@ function startArticle(article: Article): void {
   const seed = randomSeed();
   const course = new ArticleCourse(article.text, seed);
   $("help").textContent = "Type the text. Every key moves you one row ahead: left, straight or right. Esc to start over.";
-  startRun(new Game(course), seed, { article, course }, true);
+  startRun(new Game(course), seed, "race", { article, course }, true);
 }
 
-function startRun(game: Game, seed: number, writing: Run["writing"], playable: boolean): void {
+function startRun(game: Game, seed: number, mode: EasyMode, writing: Run["writing"], playable: boolean): void {
   // Give up focus, so keys go to the game and not to the button that started it.
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
-  $("guide-note").hidden = !writing;
+  $("pop").classList.remove("show"); // or it plays again when the run appears
+  $("stat-time-label").textContent = mode === "score" ? "Time left" : "Time";
+  for (const el of document.querySelectorAll<HTMLElement>("[data-mode]")) el.hidden = el.dataset.mode !== mode;
+  $("guide-note").textContent = writing
+    ? "Finished a word? Pick what comes next in the text: space, comma or period. A wrong pick still gets you through, but leaves a typo. Every mistake adds 1 second."
+    : mode === "score"
+      ? "Every row forward is 10 points. Keep a clean streak going for up to ×2! A mistake costs 10 points and your combo."
+      : "Get to the finish, fast! Every mistake adds 1 second, so don't just mash.";
   $("guide-hurdle-mark").textContent = writing ? "+D" : "×2";
   $("guide-hurdle").textContent = writing
     ? "Hurdle: type its letter and the next one, fast!"
@@ -99,37 +111,69 @@ function startRun(game: Game, seed: number, writing: Run["writing"], playable: b
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";
   show("run");
-  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, writing, playable };
+  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, mode, writing, playable, shown: { mistakes: 0, score: 0, multiplier: 1 } };
   updateHud(run);
 }
 
-function elapsedMs({ stats }: Game): number {
-  if (stats.startedAt === null) return 0;
-  return (stats.finishedAt ?? performance.now()) - stats.startedAt;
-}
+const seconds = (ms: number) => (ms / 1000).toFixed(2);
+const percent = (share: number) => `${Math.floor(share * 100)}%`; // rounded down, so 100% always means no mistakes
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function updateHud({ game, writing }: Run): void {
-  stat.time.textContent = (elapsedMs(game) / 1000).toFixed(2);
+function updateHud({ game, mode, writing }: Run): void {
+  if (mode === "score") {
+    // Rounded up, so 0.0 only shows when time is really up.
+    stat.time.textContent = (Math.ceil(Math.max(0, SCORE_RUN_MS - game.elapsedMs) / 100) / 10).toFixed(1);
+    stat.score.textContent = String(game.player.score);
+    stat.combo.textContent = `${game.player.combo} ×${comboMultiplier(game.player.combo)}`;
+  } else {
+    stat.time.textContent = seconds(game.raceMs);
+    stat.penalty.textContent = `+${game.mistakes} s`;
+  }
   stat.progress.textContent = writing
-    ? `${Math.floor(writing.course.progress * 100)}%`
+    ? percent(writing.course.progress)
     : `${game.player.y} / ${game.course.rows - 1}`;
   stat.falls.textContent = String(game.stats.falls);
-  stat.jumpFails.textContent = String(game.stats.jumpFails);
-  stat.misses.textContent = String(game.stats.misses);
 }
 
-function showFinish({ game, writing }: Run): void {
-  const s = game.stats;
-  const seconds = (elapsedMs(game) / 1000).toFixed(2);
-  if (writing) {
-    showResult(writing, seconds, `Falls ${s.falls} · Failed jumps ${s.jumpFails} · Missed keys ${s.misses}`);
+/** How a Race result adds up: the time run, the penalty and what it is for. */
+function showRaceSum(root: HTMLElement, { mistakes, elapsedMs, stats, course }: Game): void {
+  if (!mistakes) {
+    root.textContent = stats.falls ? "No penalties. Just mind the holes!" : "Not a single mistake. Show-off!";
     return;
   }
-  $("finish-detail").textContent = `${seconds} s · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Missed keys ${s.misses}`;
+  const penalty = document.createElement("b");
+  penalty.className = "penalty";
+  penalty.textContent = `+ ${mistakes} s penalty`;
+  const reasons = document.createElement("span");
+  reasons.className = "reasons";
+  reasons.textContent = [
+    stats.misses && count(stats.misses, "wrong key"),
+    course.typos && count(course.typos, "typo"),
+    stats.jumpFails && count(stats.jumpFails, "failed jump"),
+  ].filter(Boolean).join(", ") + ", 1 s each";
+  root.replaceChildren(`${seconds(elapsedMs)} s running `, penalty, reasons);
+}
+
+function showFinish(run: Run): void {
+  const { game, mode, writing } = run;
+  const { falls } = game.stats;
+  if (writing) {
+    showResult(game, writing);
+    return;
+  }
+  const isScore = mode === "score";
+  $("finish-title").textContent = isScore ? "Time's up!" : "You made it!";
+  $("finish-result").textContent = isScore ? `${game.player.score} pts` : `${seconds(game.raceMs)} s`;
+  if (isScore) $("finish-sum").textContent = `${count(game.player.y, "row")} · Best combo ${game.player.bestCombo}`;
+  else showRaceSum($("finish-sum"), game);
+  $("finish-detail").textContent =
+    `${Math.round(game.cpm)} keys per minute · ${percent(game.accuracy)} accuracy · ${count(falls, "fall")}`;
+  $("copy-map").hidden = isScore;
+  $("finish-hint").textContent = isScore ? "Press Enter to go again" : "Press Enter for a new map";
   finishEl.hidden = false;
 }
 
-function showResult({ article, course }: NonNullable<Run["writing"]>, seconds: string, detail: string): void {
+function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>): void {
   let showsOwn = false;
   const toggle = () => {
     showsOwn = !showsOwn;
@@ -140,10 +184,11 @@ function showResult({ article, course }: NonNullable<Run["writing"]>, seconds: s
   };
   toggle();
   $("result-compare").onclick = toggle;
-  // Rounded down, so 100% always means no mistakes.
-  $("result-accuracy").textContent = `${Math.floor(course.accuracy * 100)}%`;
-  $("result-time").textContent = `${seconds} s`;
-  $("result-detail").textContent = detail;
+  $("result-accuracy").textContent = percent(game.accuracy);
+  $("result-time").textContent = `${seconds(game.raceMs)} s`;
+  $("result-cpm").textContent = String(Math.round(game.cpm));
+  $("result-falls").textContent = String(game.stats.falls);
+  showRaceSum($("result-sum"), game);
   show("result");
 }
 
@@ -153,7 +198,7 @@ function restart(): void {
     openReading(run.writing.article);
   } else if (run) {
     forgetSharedMap(); // every restart is a new map
-    startEasy();
+    startEasy(run.mode);
   }
 }
 
@@ -161,12 +206,32 @@ function present(run: Run, result: MoveResult): void {
   if (result.kind === "ignored") return;
   run.renderer.sync();
   run.renderer.feedback(result);
+  popChange(run);
   updateHud(run);
-  if (result.kind === "move" && result.finished) showFinish(run);
+  if (run.game.finished) showFinish(run);
 }
 
-/** Show a jump that ran out of time. */
-function expireJump(run: Run): void {
+/** Tell the player at once what a mistake cost, or that the multiplier went up. */
+function popChange({ game, mode, shown }: Run): void {
+  const { score, combo } = game.player;
+  const multiplier = comboMultiplier(combo);
+  let text = "";
+  if (game.mistakes > shown.mistakes) {
+    if (mode === "race") text = "+1 s";
+    else text = score < shown.score ? `−${shown.score - score}` : "Oops!"; // nothing left to take
+  } else if (mode === "score" && multiplier > shown.multiplier) {
+    text = `×${multiplier}!`;
+  }
+  Object.assign(shown, { mistakes: game.mistakes, score, multiplier });
+  if (!text) return;
+  const pop = $("pop");
+  pop.textContent = text;
+  pop.classList.toggle("bad", !text.startsWith("×"));
+  restartAnimation(pop, "show");
+}
+
+/** Show a jump that ran out of time, or the end of the run. */
+function checkTime(run: Run): void {
   const expired = run.game.update();
   if (expired) present(run, expired);
 }
@@ -175,7 +240,7 @@ const input = new LetterInput(
   (letter) => {
     if (screen === "menu") startScreen.type(letter);
     if (!run) return;
-    expireJump(run); // a late second tap must show the failure before starting over
+    checkTime(run); // a late second tap must show the failure before starting over
     present(run, run.game.handleLetter(letter));
   },
   // Outside a run, keys such as Space belong to the buttons on screen, and Space
@@ -183,12 +248,12 @@ const input = new LetterInput(
   (letter) =>
     screen === "menu"
       ? /^[A-Z]$/.test(letter)
-      : !!run?.playable && !run.game.finished && run.game.course.keys.test(letter) &&
+      : !!run?.playable && run.game.course.keys.test(letter) &&
         !(letter === " " && document.activeElement instanceof HTMLButtonElement),
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), () => startEasy(), openReading);
+const startScreen = new StartScreen($("menu"), (mode) => startEasy(mode), openReading);
 $("reading-start").addEventListener("click", () => reading && startArticle(reading));
 $("result-again").addEventListener("click", () => reading && openReading(reading));
 $("run-menu").addEventListener("click", () => openMenu());
@@ -229,7 +294,7 @@ window.addEventListener("keydown", (e) => {
 
 function tick(): void {
   if (run) {
-    expireJump(run);
+    checkTime(run);
     run.renderer.syncLock();
     if (run.game.stats.startedAt !== null && !run.game.finished) updateHud(run);
   }
@@ -240,7 +305,7 @@ requestAnimationFrame(tick);
 // A shared link opens its own map; anything else starts on the menu.
 const sharedSeed = seedFromUrl(location.href);
 if (sharedSeed === null) openMenu();
-else startEasy(sharedSeed);
+else startEasy("race", sharedSeed);
 
 // Exposed for debugging in the browser console (dev server only).
 if (import.meta.env.DEV) {
