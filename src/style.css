@@ -176,6 +176,8 @@ body {
   pointer-events: none;
   z-index: 3;
 }
+.viewport.jumping .track,
+.viewport.jumping .player { transition-duration: 240ms; }
 .player-body {
   height: 100%;
   border: 4px solid var(--current);

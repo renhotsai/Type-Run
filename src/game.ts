@@ -1,4 +1,4 @@
-import { getTargets, isFinish } from "./map";
+import { getTargets, isBarrier, isFinish } from "./map";
 import type { Direction, FloorTile, GameMap, PlayerState, Target } from "./types";
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
@@ -112,18 +112,18 @@ export class Game {
       this.lockedUntil = this.now() + TRAP_LOCK_MS;
       return { kind: "fall", tile };
     }
-    if (tile.obstacle?.enabled && tile.obstacle.action === "jump") {
+    if (isBarrier(tile)) {
       this.jump = { target, startedAt: this.now() };
       return { kind: "jump-start", tile };
     }
     return this.moveTo(target, false);
   }
 
-  private moveTo({ tile, direction }: Target, jumped: boolean): MoveResult {
+  private moveTo({ tile, landing, direction }: Target, jumped: boolean): MoveResult {
     const from = { x: this.player.x, y: this.player.y };
     this.jump = null;
-    this.player.x = tile.x;
-    this.player.y = tile.y;
+    this.player.x = landing.x;
+    this.player.y = landing.y;
     this.player.combo++;
     this.player.bestCombo = Math.max(this.player.bestCombo, this.player.combo);
     this.stats.moves++;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FINAL_ROWS, MAP_LENGTH, MIN_FORWARD_COLUMNS, WARM_UP_ROWS, generateMap } from "../src/generator";
-import { getTargets, getTile, isWalkable, validateMap } from "../src/map";
+import { FINAL_ROWS, MAP_LENGTH, MAX_LONE_TILES, MIN_FORWARD_COLUMNS, WARM_UP_ROWS, generateMap } from "../src/generator";
+import { getTargets, getTile, isBarrier, isWalkable, validateMap } from "../src/map";
 import type { FloorTile } from "../src/types";
 
 const maps = Array.from({ length: 2000 }, (_, seed) => generateMap(seed));
@@ -13,7 +13,7 @@ describe("generateMap", () => {
   });
 
   it("keeps old shared links working (a failure here means every link changed)", () => {
-    expect(generateMap(42).tiles.slice(-30).map(cell).join(" ")).toMatchInlineSnapshot(`"# Q Z W2 R2 I2 W M2 Xo F D # I Z N2 Z # A R2 Po Y G2 Z2 F X2 I N L E I"`);
+    expect(generateMap(42).tiles.slice(-30).map(cell).join(" ")).toMatchInlineSnapshot(`"Go J2 Y R G2 Oo I L Do P X R2 N X Q2 V2 K P Lo N Q O2 # I D A T K H A"`);
   });
 
   it("always passes validation", () => {
@@ -23,15 +23,46 @@ describe("generateMap", () => {
   it("always leaves enough columns to move forward in", () => {
     for (const map of maps) {
       for (let y = 0; y < map.length - 1; y++) {
-        const open = map.tiles.filter((t) => t.y === y && isWalkable(t) && isWalkable(getTile(map, t.x, y + 1)));
+        const passable = (t: FloorTile | undefined) => isWalkable(t) || isBarrier(t);
+        const open = map.tiles.filter((t) => t.y === y && passable(t) && passable(getTile(map, t.x, y + 1)));
         expect(open.length, `seed ${map.seed} row ${y}`).toBeGreaterThanOrEqual(MIN_FORWARD_COLUMNS);
       }
     }
   });
 
-  it("never reuses a tile's letter on its next steps, so an extra tap can't move on", () => {
+  it("can jump every barrier, always onto plain floor", () => {
     for (const map of maps) {
-      const repeats = map.tiles.filter((t) => isWalkable(t) && getTargets(map, t).some((n) => n.tile.letter === t.letter));
+      for (const barrier of map.tiles.filter(isBarrier)) {
+        const target = getTargets(map, { x: barrier.x, y: barrier.y - 1 }).find((t) => t.tile === barrier);
+        expect(isWalkable(getTile(map, barrier.x, barrier.y - 1)), `seed ${map.seed} ${barrier.id}`).toBe(true);
+        expect(target?.landing, `seed ${map.seed} ${barrier.id}`).toMatchObject({ type: "normal", y: barrier.y + 1 });
+      }
+    }
+  });
+
+  it("cuts off at most one tile of floor per row", () => {
+    for (const map of maps) {
+      for (let y = 0; y < map.length; y++) {
+        const isFloor = (x: number) => isWalkable(getTile(map, x, y));
+        const lone = [0, 1, 2, 3, 4].filter((x) => isFloor(x) && !isFloor(x - 1) && !isFloor(x + 1));
+        expect(lone.length, `seed ${map.seed} row ${y}`).toBeLessThanOrEqual(MAX_LONE_TILES);
+      }
+    }
+  });
+
+  it("spreads obstacles evenly over the columns, so no lane is a free run", () => {
+    const perColumn = [0, 0, 0, 0, 0];
+    for (const t of maps.flatMap((m) => m.tiles)) if (t.type !== "normal") perColumn[t.x]++;
+    expect(Math.min(...perColumn)).toBeGreaterThan(Math.max(...perColumn) * 0.8);
+  });
+
+  it("never reuses the letter just typed on the next steps, so an extra tap can't move on", () => {
+    for (const map of maps) {
+      const repeats = map.tiles
+        .filter(isWalkable)
+        .flatMap((t) => getTargets(map, t))
+        .filter((typed) => typed.tile.type !== "trap")
+        .filter((typed) => getTargets(map, typed.landing).some((n) => n.tile.letter === typed.tile.letter));
       expect(repeats, `seed ${map.seed}`).toEqual([]);
     }
   });

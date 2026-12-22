@@ -24,7 +24,7 @@ npm run build    # type check + production build
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
-- Barriers (×2) need the same letter twice within 0.5 seconds. A wrong key or a slow second tap fails the jump and you stay put.
+- Barriers (×2) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing.
 

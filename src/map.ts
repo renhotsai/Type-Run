@@ -53,22 +53,32 @@ export function getTile(map: GameMap, x: number, y: number): FloorTile | undefin
   return map.tiles[y * map.width + x];
 }
 
-/** Walkable = the player can stand on it, so not blocked / gap / trap. */
+export function isBarrier(tile: FloorTile | undefined): boolean {
+  return tile?.obstacle?.enabled === true && tile.obstacle.action === "jump";
+}
+
+/** Walkable = the player can stand on it, so not blocked / gap / trap, and not a barrier (jumped over). */
 export function isWalkable(tile: FloorTile | undefined): tile is FloorTile {
-  return !!tile && (tile.type === "normal" || tile.type === "special");
+  return !!tile && (tile.type === "normal" || tile.type === "special") && !isBarrier(tile);
 }
 
-/** Tiles whose letter can be typed: walkable ones, plus trap holes. */
-function isTypable(tile: FloorTile | undefined): tile is FloorTile {
-  return tile?.type === "trap" || isWalkable(tile);
-}
-
-/** Tiles that can be typed from a position: left, forward, right only (§3.2). */
+/**
+ * Tiles that can be typed from a position: left, forward, right only (§3.2).
+ * A barrier stands across the lane, so it is only jumped forward, and only when
+ * there is floor to land on behind it.
+ */
 export function getTargets(map: GameMap, pos: Point): Target[] {
   const out: Target[] = [];
   for (const { direction, dx, dy } of DIRECTIONS) {
     const tile = getTile(map, pos.x + dx, pos.y + dy);
-    if (isTypable(tile)) out.push({ direction, tile });
+    if (tile?.type === "trap") {
+      out.push({ direction, tile, landing: getTile(map, pos.x, pos.y)! });
+    } else if (tile && isBarrier(tile)) {
+      const landing = getTile(map, tile.x, tile.y + 1);
+      if (direction === "forward" && isWalkable(landing)) out.push({ direction, tile, landing });
+    } else if (isWalkable(tile)) {
+      out.push({ direction, tile, landing: tile });
+    }
   }
   return out;
 }
@@ -104,9 +114,9 @@ export function validateMap(map: GameMap): ValidationResult {
   }
 
   for (const tile of map.tiles) {
-    if (!isWalkable(tile)) continue;
+    if (!isWalkable(tile) && !isBarrier(tile)) continue;
     if (!/^[A-Z]$/.test(tile.letter)) errors.push(`Tile ${tile.id} has invalid letter "${tile.letter}"`);
-    if (tile.y === map.finish.y) continue; // run ends here, no next step
+    if (!isWalkable(tile) || tile.y === map.finish.y) continue; // no next step from here
     const seen = new Map<string, Direction>();
     for (const t of getTargets(map, tile)) {
       const prev = seen.get(t.tile.letter);
@@ -121,10 +131,10 @@ export function validateMap(map: GameMap): ValidationResult {
   reachable.add(queue[0].id);
   while (queue.length) {
     const cur = queue.shift()!;
-    for (const { tile } of getTargets(map, cur)) {
-      if (isWalkable(tile) && !reachable.has(tile.id)) {
-        reachable.add(tile.id);
-        queue.push(tile);
+    for (const { landing } of getTargets(map, cur)) {
+      if (!reachable.has(landing.id)) {
+        reachable.add(landing.id);
+        queue.push(landing);
       }
     }
   }
@@ -139,7 +149,7 @@ export function validateMap(map: GameMap): ValidationResult {
       if (!isWalkable(getTile(map, x, y))) { x++; continue; }
       const seg: FloorTile[] = [];
       while (x < map.width && isWalkable(getTile(map, x, y))) seg.push(getTile(map, x++, y)!);
-      const segOk = y === map.finish.y || seg.some((t) => canFinish.has(getTile(map, t.x, t.y + 1)?.id ?? ""));
+      const segOk = y === map.finish.y || seg.some((t) => getTargets(map, t).some((n) => n.landing.y > y && canFinish.has(n.landing.id)));
       if (segOk) for (const t of seg) canFinish.add(t.id);
     }
   }

@@ -40,6 +40,32 @@ describe("getTargets", () => {
   });
 });
 
+describe("barriers", () => {
+  const map = parseMap(["ABCDE", "FGHIJ", "KL2MNO", "PQRST"], { x: 1, y: 0 });
+
+  it("are jumped forward, landing on the tile behind", () => {
+    const forward = getTargets(map, { x: 1, y: 0 }).find((t) => t.direction === "forward");
+    expect(forward).toMatchObject({ tile: { letter: "L" }, landing: { letter: "G" } });
+  });
+
+  it("can't be entered from the side", () => {
+    expect(getTargets(map, { x: 0, y: 1 }).map((t) => t.direction)).toEqual(["forward"]);
+    expect(getTargets(map, { x: 2, y: 1 }).map((t) => t.direction)).toEqual(["forward", "right"]);
+  });
+
+  it("can't be jumped without floor behind them", () => {
+    for (const behind of ["#", ".", "Go", "G2"]) {
+      const blocked = parseMap(["ABCDE", `F${behind}HIJ`, "KL2MNO", "PQRST"], { x: 1, y: 0 });
+      expect(getTargets(blocked, { x: 1, y: 0 }).map((t) => t.direction), behind).toEqual(["left", "right"]);
+    }
+  });
+
+  it("are a way through for validation, and a dead end when they can't be jumped", () => {
+    expect(validateMap(parseMap(["ABCDE", "FGHIJ", "K2L2M2N2O2", "PQRST"], { x: 1, y: 0 })).errors).toEqual([]);
+    expect(validateMap(parseMap(["ABCDE", "#####", "K2L2M2N2O2", "PQRST"], { x: 1, y: 0 })).ok).toBe(false);
+  });
+});
+
 describe("validateMap", () => {
   it("flags duplicate letters among one position's targets", () => {
     const map = parseMap(["ABCDE", "FAHAJ"], { x: 0, y: 0 });
