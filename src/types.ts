@@ -29,8 +29,6 @@ export interface FloorTile {
   letter: string;
   type: TileType;
   obstacle?: Obstacle;
-  /** The letter here was written for the player when they landed, so it is shown to them. */
-  filled?: boolean;
 }
 
 export interface Point {
@@ -67,8 +65,6 @@ export interface Target {
   tile: FloorTile;
   /** Where the player ends up: past a barrier, back where they were for a trap hole. */
   landing: FloorTile;
-  /** The wrong obstacle at a word's end: the player runs into it and stays put. */
-  solid?: boolean;
 }
 
 /** Where a run takes place. The game asks it what can be typed and tells it what happened. */
@@ -84,8 +80,11 @@ export interface Course {
   isFinishLine(tile: FloorTile): boolean;
   /** Legal next steps from the player's position, each with its own key. */
   targetsFrom(pos: Point): Target[];
+  /** How long the player has for the second key of a jump. */
+  readonly jumpWindowMs: number;
+  /** The second key to jump a ×2 barrier, null for its own letter again. */
+  jumpKey(barrier: FloorTile): string | null;
   /** The player landed. Returns true when that ends the run. */
   moved(target: Target): boolean;
   fell(target: Target): void;
-  bumped(target: Target): void;
 }

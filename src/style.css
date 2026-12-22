@@ -56,6 +56,14 @@ body {
   position: absolute;
   inset: 0 0 auto 0;
   transition: transform 140ms ease-out;
+  will-change: transform; /* keeps its own layer, so less repainting when a move starts and ends */
+}
+
+.row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  contain: strict; /* nothing inside can change the size of its layer */
+  will-change: transform;
 }
 
 .tile, .player {
@@ -73,7 +81,7 @@ body {
   background: var(--tile-bg);
   color: var(--tile-fg);
   font: 700 30px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  transition: background 80ms, color 80ms;
+  transition: background 140ms, color 140ms;
 }
 .tile.gap { background: transparent; }
 .tile.blocked {
@@ -83,21 +91,14 @@ body {
 .tile.target {
   background: var(--target-bg);
   color: var(--target-fg);
-  box-shadow: 0 0 18px rgb(245 197 66 / 0.45);
 }
 .tile.current { color: transparent; }
-.tile.current.filled { color: var(--current); }
 .tile .dir {
   position: absolute;
   top: 3px;
   right: 7px;
   font-size: 13px;
   opacity: 0.65;
-}
-.tile.hit { animation: hit 180ms ease-out; }
-@keyframes hit {
-  0% { box-shadow: 0 0 0 6px rgb(79 209 197 / 0.6); }
-  100% { box-shadow: none; }
 }
 
 .tile .letter { position: relative; z-index: 1; }
@@ -169,7 +170,7 @@ body {
   40%, 80% { translate: 5px 0; }
 }
 @keyframes jump-fail-glow {
-  0%, 60% { background: var(--miss); box-shadow: 0 0 0 5px rgb(255 93 115 / 0.5); }
+  0%, 60% { background: var(--miss); box-shadow: 0 0 0 4px rgb(255 93 115 / 0.5); }
 }
 
 /* The obstacles with a key of their own, which is written on them. */
@@ -192,7 +193,7 @@ body {
 .tile.ditch .dir, .tile.low_barrier .dir, .tile.wall .dir { display: none; }
 .tile.ditch.target, .tile.low_barrier.target, .tile.wall.target {
   background: var(--tile-bg);
-  box-shadow: 0 0 0 3px var(--target-bg), 0 0 18px rgb(245 197 66 / 0.35);
+  box-shadow: 0 0 0 3px var(--target-bg);
 }
 /* Ditch: the floor is missing from side to side. */
 .tile.ditch::before {
@@ -237,10 +238,11 @@ body {
   background-repeat: no-repeat;
   box-shadow: 0 5px 0 #7a3f30;
 }
-.tile.bumped { animation: jump-fail-glow 320ms ease-out; }
 
+/* As long as the camera's move, so the player stays steady on screen. */
 .player {
-  transition: transform 110ms ease-out;
+  transition: transform 140ms ease-out;
+  will-change: transform;
   pointer-events: none;
   z-index: 3;
 }
@@ -272,12 +274,19 @@ body {
 @keyframes climb {
   35%, 60% { transform: translateY(-8px) scale(1.3); background: rgb(79 209 197 / 0.6); }
 }
-.player-body.bump { animation: bump 260ms ease-out; }
-@keyframes bump {
-  35% { transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.4)); border-color: var(--miss); }
-}
 
-.viewport.locked .tile { filter: grayscale(0.9) brightness(0.55); }
+/* Dims the board while the keyboard is locked. */
+.viewport::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgb(15 17 23 / 0.65);
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
+}
+.viewport.locked::after { opacity: 1; }
 .lock-badge {
   position: absolute;
   top: 16px;
@@ -342,6 +351,14 @@ body {
 .screen p { margin: 0; }
 #run { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .board { position: relative; }
+.run-text {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 28px);
+  width: 230px;
+}
+.run-text h2 { margin: 0 0 14px; font-size: 16px; }
+.run-text p { margin: 0; font: 18px/1.6 Georgia, "Times New Roman", serif; color: #e6e9f2; }
 .guide {
   position: absolute;
   top: 0;
@@ -356,9 +373,16 @@ body {
 .guide li b { display: block; color: #e6e9f2; }
 .guide .tile { --tile: 72px; position: relative; flex: none; zoom: 0.62; }
 .guide .note { margin: 0; font-size: 14px; line-height: 1.5; color: #e6e9f2; }
-@media (max-width: 960px) {
+@media (max-width: 990px) {
+  /* No room on both sides: the text keeps its place on the left, the guide goes below. */
+  .board:has(.run-text:not([hidden])) { margin-left: 258px; }
   .guide { position: static; width: 408px; margin-top: 16px; }
   .guide ul { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 713px) {
+  .board:has(.run-text:not([hidden])) { margin-left: 0; }
+  .run-text { position: static; width: 408px; margin-bottom: 16px; }
+  .run-text h2 { margin-bottom: 6px; }
 }
 .run-foot { display: flex; align-items: center; gap: 12px; }
 .run-foot p { margin: 0; }
@@ -522,9 +546,8 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 .menu-choice:focus-visible { outline: none; }
 .menu-choice:focus-visible .menu-key { outline: calc(var(--u) * 0.06) solid var(--current); outline-offset: 3px; }
 .menu-label { display: block; height: calc(var(--u) * 1.3); padding-top: calc(var(--u) * 0.14); }
-.menu-name { display: block; text-wrap: balance; }
-.menu-name.long { font-size: calc(var(--u) * 0.34); }
-.menu-note { display: block; font-size: calc(var(--u) * 0.29); font-weight: 500; color: #b4bdd4; }
+.menu-name { display: block; font-size: calc(var(--u) * 0.34); text-wrap: balance; }
+.menu-note { display: block; text-wrap: balance; font-size: calc(var(--u) * 0.29); font-weight: 500; color: #b4bdd4; }
 .menu-start { height: calc(var(--u) * 0.95); }
 .menu-runner {
   position: absolute;

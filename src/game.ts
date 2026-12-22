@@ -3,8 +3,6 @@ import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target }
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
 export const TRAP_LOCK_MS = 3000;
-/** The second tap of a jump must land within this time of the first. */
-export const JUMP_WINDOW_MS = 500;
 
 export type JumpFail = { kind: "jump-fail"; reason: "wrong-key" | "timeout"; tile: FloorTile };
 
@@ -21,7 +19,6 @@ export type MoveResult =
       finished: boolean;
     }
   | { kind: "fall"; tile: FloorTile }
-  | { kind: "bump"; tile: FloorTile }
   | { kind: "jump-start"; tile: FloorTile }
   | JumpFail;
 
@@ -31,8 +28,6 @@ export interface RunStats {
   misses: number;
   falls: number;
   jumpFails: number;
-  /** Wrong obstacles run into at a word's end. */
-  bumps: number;
   startedAt: number | null;
   finishedAt: number | null;
 }
@@ -56,7 +51,7 @@ export class Game {
   reset(): void {
     const start = this.course.restart();
     this.player = { x: start.x, y: start.y, score: 0, combo: 0, bestCombo: 0 };
-    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, bumps: 0, startedAt: null, finishedAt: null };
+    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
     this.jump = null;
     this.lockedUntil = -Infinity;
     this.refreshTargets();
@@ -83,7 +78,7 @@ export class Game {
 
   /** Call every frame: fails a pending jump once its time window has passed. */
   update(): JumpFail | null {
-    if (!this.jump || this.now() - this.jump.startedAt <= JUMP_WINDOW_MS) return null;
+    if (!this.jump || this.now() - this.jump.startedAt <= this.course.jumpWindowMs) return null;
     return this.failJump(this.jump.target.tile, "timeout");
   }
 
@@ -96,7 +91,8 @@ export class Game {
 
     if (this.jump) {
       const { target } = this.jump;
-      return target.tile.letter === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
+      const second = this.course.jumpKey(target.tile) ?? target.tile.letter;
+      return second === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
     }
 
     const target = this.targets.find((t) => t.tile.letter === letter);
@@ -115,12 +111,6 @@ export class Game {
       this.lockedUntil = this.now() + TRAP_LOCK_MS;
       this.course.fell(target);
       return { kind: "fall", tile };
-    }
-    if (target.solid) {
-      this.stats.bumps++;
-      this.player.combo = 0;
-      this.course.bumped(target);
-      return { kind: "bump", tile };
     }
     if (isBarrier(tile)) {
       this.jump = { target, startedAt: this.now() };

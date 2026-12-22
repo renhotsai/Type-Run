@@ -2,7 +2,7 @@
 
 A typing runner: type the single letter on the next floor tile to move one step forward, left or right.
 
-Design doc: TYPE RUN 遊戲企劃書 v0.8. Every run is a new map generated from a seed; the finish screen has a link to that exact map to share.
+Design doc: TYPE RUN Game Design v0.8. Every run is a new map generated from a seed; the finish screen has a link to that exact map to share.
 
 ## Play
 
@@ -13,7 +13,7 @@ The `main` branch deploys to Vercel automatically on every merge, and each pull 
 ## Difficulties
 
 - **Easy**: no article. Every run is a random map; type what you see.
-- **Normal / Hard / Expert**: read an everyday English article once (about 15 / 40 / 80 words), then type it from memory. Neither the article nor what you typed is shown until the end, when you see your own version with the typos in red.
+- **Normal / Hard / Expert**: type an everyday English article (about 15 / 40 / 80 words), which stays next to the track. What you typed is shown at the end, with the typos in red.
 
 ## Run
 
@@ -29,18 +29,18 @@ npm run build    # type check + production build
 - On the start screen, type the letter on a lane (or click it) to pick a difficulty, then an article. Esc goes back.
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
-- Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the rail, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
+- Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
-- Barriers (×2) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
+- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing.
 
 In an article run:
 
-- The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right.
-- One of the letters within reach is the next one in the article. A wrong one still moves you on and leaves a typo.
-- At a word's end the ditch, the rail and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. The wrong one throws you back and leaves a typo.
-- Jumping a barrier (×2) also writes the letter you land on. Capitals and the space after a comma or period are filled in too.
+- The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right. At the edge there are only two ways.
+- One of the letters within reach is the next one in the article, always so if you make no mistakes. After a typo it can be out of reach from the edge, and costs you another. A wrong one still moves you on and leaves a typo.
+- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. A wrong one still lets you past and leaves a typo.
+- A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals and the space after a comma or period are filled in too.
 - Esc goes back to the article to start over.
 
 ## Layout
