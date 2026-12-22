@@ -1,4 +1,11 @@
-import { MAP_WIDTH, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types";
+
+/** Obstacles passed with a key of their own instead of a letter. */
+export const SYMBOL_OBSTACLES: Readonly<Record<string, Obstacle>> = {
+  " ": { type: "ditch", action: "jump", enabled: true },
+  ",": { type: "low_barrier", action: "slide", enabled: true },
+  ".": { type: "wall", action: "climb", enabled: true },
+};
 
 const DIRECTIONS: ReadonlyArray<{ direction: Direction; dx: number; dy: number }> = [
   { direction: "left", dx: -1, dy: 0 },
@@ -54,17 +61,22 @@ export function getTile(map: GameMap, x: number, y: number): FloorTile | undefin
 }
 
 export function isBarrier(tile: FloorTile | undefined): boolean {
-  return tile?.obstacle?.enabled === true && tile.obstacle.action === "jump";
+  return tile?.obstacle?.enabled === true && tile.obstacle.type === "high_barrier";
 }
 
-/** Walkable = the player can stand on it, so not blocked / gap / trap, and not a barrier (jumped over). */
+/** Whether a tile holds something to get past, landing on the tile behind it. */
+export function isObstacle(tile: FloorTile | undefined): boolean {
+  return tile?.obstacle?.enabled === true;
+}
+
+/** Walkable = the player can stand on it, so not blocked / gap / trap, and no obstacle on it. */
 export function isWalkable(tile: FloorTile | undefined): tile is FloorTile {
-  return !!tile && (tile.type === "normal" || tile.type === "special") && !isBarrier(tile);
+  return !!tile && (tile.type === "normal" || tile.type === "special") && !isObstacle(tile);
 }
 
 /**
  * Tiles that can be typed from a position: left, forward, right only (§3.2).
- * A barrier stands across the lane, so it is only jumped forward, and only when
+ * An obstacle stands across the lane, so it is only passed forward, and only when
  * there is floor to land on behind it.
  */
 export function getTargets(map: GameMap, pos: Point): Target[] {
@@ -73,7 +85,7 @@ export function getTargets(map: GameMap, pos: Point): Target[] {
     const tile = getTile(map, pos.x + dx, pos.y + dy);
     if (tile?.type === "trap") {
       out.push({ direction, tile, landing: getTile(map, pos.x, pos.y)! });
-    } else if (tile && isBarrier(tile)) {
+    } else if (tile && isObstacle(tile)) {
       const landing = getTile(map, tile.x, tile.y + 1);
       if (direction === "forward" && isWalkable(landing)) out.push({ direction, tile, landing });
     } else if (isWalkable(tile)) {
@@ -85,6 +97,21 @@ export function getTargets(map: GameMap, pos: Point): Target[] {
 
 export function isFinish(map: GameMap, pos: Point): boolean {
   return pos.y === map.finish.y;
+}
+
+/** A run over a finished map: get to the last row. */
+export function mapCourse(map: GameMap): Course {
+  return {
+    restart: () => map.start,
+    keys: /^[A-Z ,.]$/,
+    tiles: map.tiles,
+    rows: map.length,
+    isFinishLine: (tile) => tile.y === map.finish.y && isWalkable(tile),
+    targetsFrom: (pos) => getTargets(map, pos),
+    moved: ({ landing }) => isFinish(map, landing),
+    fell: () => {},
+    bumped: () => {},
+  };
 }
 
 export interface ValidationResult {
@@ -114,8 +141,10 @@ export function validateMap(map: GameMap): ValidationResult {
   }
 
   for (const tile of map.tiles) {
-    if (!isWalkable(tile) && !isBarrier(tile)) continue;
-    if (!/^[A-Z]$/.test(tile.letter)) errors.push(`Tile ${tile.id} has invalid letter "${tile.letter}"`);
+    if (!isWalkable(tile) && !isObstacle(tile)) continue;
+    const symbol = SYMBOL_OBSTACLES[tile.letter];
+    const isValid = symbol ? symbol.type === tile.obstacle?.type : /^[A-Z]$/.test(tile.letter);
+    if (!isValid) errors.push(`Tile ${tile.id} has invalid letter "${tile.letter}"`);
     if (!isWalkable(tile) || tile.y === map.finish.y) continue; // no next step from here
     const seen = new Map<string, Direction>();
     for (const t of getTargets(map, tile)) {

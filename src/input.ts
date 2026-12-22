@@ -1,5 +1,5 @@
 /**
- * Keyboard → letter, with OS auto-repeat filtered out (design doc §5.4).
+ * Keyboard → character, with OS auto-repeat filtered out (design doc §5.4).
  *
  * - `event.repeat` drops auto-repeat events from a held key.
  * - A held-key set is a second guard for platforms that emit repeated
@@ -17,30 +17,40 @@ export interface KeyLike {
   isComposing?: boolean;
 }
 
+/** What a Chinese IME types for the same keys. */
+const FULL_WIDTH: Record<string, string> = { "，": ",", "。": ".", "　": " " };
+const PUNCTUATION: Record<string, string> = { Space: " ", Comma: ",", Period: "." };
+
 /**
  * A–Z from the typed key (so Dvorak etc. work); when the layout or an IME
  * doesn't produce a Latin letter (e.g. "Process", Cyrillic, Bopomofo), fall
- * back to the physical key position.
+ * back to the physical key position. Space, comma and period work the same way.
  */
-export function letterFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
+export function charFromKey(e: Pick<KeyLike, "key" | "code">): string | null {
   if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
+  if (/^[ ,.]$/.test(e.key)) return e.key;
+  if (e.key in FULL_WIDTH) return FULL_WIDTH[e.key];
   const nonLatin = e.key === "Process" || e.key === "Unidentified" || (/^\p{L}$/u.test(e.key) && !/^\p{Script=Latin}$/u.test(e.key));
-  if (!nonLatin) return null; // ASCII punctuation/digits are real input, not letters
+  if (!nonLatin) return null; // other ASCII punctuation and digits are real input, not letters
   const m = /^Key([A-Z])$/.exec(e.code);
-  return m ? m[1] : null;
+  return m ? m[1] : (PUNCTUATION[e.code] ?? null);
 }
 
 export class LetterInput {
   private held = new Set<string>();
 
-  constructor(private onLetter: (letter: string) => void) {}
+  /** `accepts` says which characters are game input right now; others are left to the page. */
+  constructor(
+    private onLetter: (letter: string) => void,
+    private accepts: (letter: string) => boolean = (letter) => /^[A-Z]$/.test(letter),
+  ) {}
 
   keydown(e: KeyLike): boolean {
     // macOS drops keyups for keys released while Cmd is held, so forget held keys.
     if (e.key === "Meta" || e.metaKey) this.held.clear();
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    const letter = letterFromKey(e);
-    if (!letter) return false;
+    const letter = charFromKey(e);
+    if (!letter || !this.accepts(letter)) return false;
     if (e.repeat || this.held.has(e.code || letter)) return true; // consumed, not a new press
     this.held.add(e.code || letter);
     this.onLetter(letter);
@@ -52,7 +62,7 @@ export class LetterInput {
       this.held.clear();
       return;
     }
-    const letter = letterFromKey(e);
+    const letter = charFromKey(e);
     this.held.delete(e.code || letter || "");
   }
 

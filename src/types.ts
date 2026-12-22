@@ -8,9 +8,9 @@
  */
 export type TileType = "normal" | "blocked" | "special" | "gap" | "trap";
 
-export type ObstacleType = "low_barrier" | "high_barrier" | "small_obstacle" | "wall";
+export type ObstacleType = "low_barrier" | "high_barrier" | "small_obstacle" | "wall" | "ditch";
 
-export type SpecialAction = "none" | "jump" | "slide" | "step_over";
+export type SpecialAction = "none" | "jump" | "slide" | "step_over" | "climb";
 
 export interface Obstacle {
   type: ObstacleType;
@@ -22,10 +22,15 @@ export interface FloorTile {
   id: string;
   x: number;
   y: number;
-  /** A–Z for tiles that can be typed, "" for gap / blocked. */
+  /**
+   * The key that takes this tile: A–Z, or space / comma / period for the obstacles
+   * at a word's end. "" for tiles that can't be typed (gap, blocked, or plain floor).
+   */
   letter: string;
   type: TileType;
   obstacle?: Obstacle;
+  /** The letter here was written for the player when they landed, so it is shown to them. */
+  filled?: boolean;
 }
 
 export interface Point {
@@ -62,4 +67,25 @@ export interface Target {
   tile: FloorTile;
   /** Where the player ends up: past a barrier, back where they were for a trap hole. */
   landing: FloorTile;
+  /** The wrong obstacle at a word's end: the player runs into it and stays put. */
+  solid?: boolean;
+}
+
+/** Where a run takes place. The game asks it what can be typed and tells it what happened. */
+export interface Course {
+  /** Go back to the beginning and return the start position. */
+  restart(): Point;
+  /** Keys that mean something here; the game ignores any other. */
+  readonly keys: RegExp;
+  /** Tiles to draw. */
+  readonly tiles: readonly FloorTile[];
+  /** Rows in the whole course, more than `tiles` holds when only a part is drawn. */
+  readonly rows: number;
+  isFinishLine(tile: FloorTile): boolean;
+  /** Legal next steps from the player's position, each with its own key. */
+  targetsFrom(pos: Point): Target[];
+  /** The player landed. Returns true when that ends the run. */
+  moved(target: Target): boolean;
+  fell(target: Target): void;
+  bumped(target: Target): void;
 }

@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { FINAL_ROWS, MAP_LENGTH, MAX_LONE_TILES, MIN_FORWARD_COLUMNS, WARM_UP_ROWS, generateMap } from "../src/generator";
-import { getTargets, getTile, isBarrier, isWalkable, validateMap } from "../src/map";
-import type { FloorTile } from "../src/types";
+import { SYMBOL_OBSTACLES, getTargets, getTile, isBarrier, isObstacle, isWalkable, validateMap } from "../src/map";
+import type { FloorTile, GameMap } from "../src/types";
 
 const maps = Array.from({ length: 2000 }, (_, seed) => generateMap(seed));
+const isCrossing = (map: GameMap, y: number) => /[ ,.]/.test(getTile(map, 0, y)?.letter ?? "");
+/** The tiles as they were before the crossings and their landing rows were put in. */
+const baseTiles = (map: GameMap) => {
+  const rows = Array.from({ length: map.length }, (_, y) => y).filter((y) => !isCrossing(map, y) && !isCrossing(map, y - 1));
+  return rows.flatMap((row, y) => map.tiles.filter((t) => t.y === row).map((t) => ({ ...t, y })));
+};
+const bases = maps.map(baseTiles);
 const cell = (t: FloorTile) => (t.type === "blocked" ? "#" : t.letter + (t.type === "trap" ? "o" : t.obstacle ? "2" : ""));
 
 describe("generateMap", () => {
@@ -23,7 +30,7 @@ describe("generateMap", () => {
   it("always leaves enough columns to move forward in", () => {
     for (const map of maps) {
       for (let y = 0; y < map.length - 1; y++) {
-        const passable = (t: FloorTile | undefined) => isWalkable(t) || isBarrier(t);
+        const passable = (t: FloorTile | undefined) => isWalkable(t) || isObstacle(t);
         const open = map.tiles.filter((t) => t.y === y && passable(t) && passable(getTile(map, t.x, y + 1)));
         expect(open.length, `seed ${map.seed} row ${y}`).toBeGreaterThanOrEqual(MIN_FORWARD_COLUMNS);
       }
@@ -69,16 +76,16 @@ describe("generateMap", () => {
 
   it("shows all three obstacles in the warm-up and none on the start and finish rows", () => {
     for (const map of maps) {
-      const obstacles = map.tiles.filter((t) => t.type !== "normal");
+      const obstacles = bases[map.seed].filter((t) => t.type !== "normal");
       const early = new Set(obstacles.filter((t) => t.y < WARM_UP_ROWS).map((t) => t.type));
       expect([...early].sort(), `seed ${map.seed}`).toEqual(["blocked", "special", "trap"]);
-      expect(obstacles.some((t) => t.y === 0 || t.y === map.length - 1)).toBe(false);
+      expect(obstacles.some((t) => t.y === 0 || t.y === MAP_LENGTH - 1)).toBe(false);
     }
   });
 
   it("gets denser from warm-up to middle to the final rows", () => {
     const perRow = (from: number, to: number) =>
-      maps.flatMap((m) => m.tiles).filter((t) => t.type !== "normal" && t.y >= from && t.y < to).length / maps.length / (to - from);
+      bases.flat().filter((t) => t.type !== "normal" && t.y >= from && t.y < to).length / maps.length / (to - from);
     const finalStart = MAP_LENGTH - FINAL_ROWS;
     const warmUp = perRow(1, WARM_UP_ROWS);
     const middle = perRow(WARM_UP_ROWS, finalStart);
@@ -89,8 +96,27 @@ describe("generateMap", () => {
 
   it("uses every letter about equally", () => {
     const counts = new Map<string, number>();
-    for (const t of maps.flatMap((m) => m.tiles)) if (t.letter) counts.set(t.letter, (counts.get(t.letter) ?? 0) + 1);
+    for (const t of bases.flat()) if (t.letter) counts.set(t.letter, (counts.get(t.letter) ?? 0) + 1);
     expect(counts.size).toBe(26);
     expect(Math.min(...counts.values())).toBeGreaterThan(Math.max(...counts.values()) * 0.9);
+  });
+
+  it("crosses the whole track with each symbol obstacle twice, the first three early on", () => {
+    for (const map of maps) {
+      const rows = Array.from({ length: map.length }, (_, y) => y).filter((y) => isCrossing(map, y));
+      const symbols = rows.map((y) => getTile(map, 0, y)!.letter);
+      expect([...symbols].sort(), `seed ${map.seed}`).toEqual([" ", " ", ",", ",", ".", "."]);
+      expect(new Set(symbols.slice(0, 3)).size, `seed ${map.seed}`).toBe(3);
+      expect(rows[2], `seed ${map.seed}`).toBeLessThan(map.length / 2);
+      for (const y of rows) {
+        for (let x = 0; x < map.width; x++) {
+          expect(getTile(map, x, y)!.obstacle).toEqual(SYMBOL_OBSTACLES[getTile(map, x, y)!.letter]);
+          expect(isWalkable(getTile(map, x, y + 1))).toBe(true);
+          if (!isWalkable(getTile(map, x, y - 1))) continue;
+          const over = getTargets(map, { x, y: y - 1 }).find((t) => t.tile.y === y);
+          expect(over?.landing).toMatchObject({ x, y: y + 1 });
+        }
+      }
+    }
   });
 });

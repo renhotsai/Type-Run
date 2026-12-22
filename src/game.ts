@@ -1,5 +1,5 @@
-import { getTargets, isBarrier, isFinish } from "./map";
-import type { Direction, FloorTile, GameMap, PlayerState, Target } from "./types";
+import { isBarrier } from "./map";
+import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target } from "./types";
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
 export const TRAP_LOCK_MS = 3000;
@@ -16,10 +16,12 @@ export type MoveResult =
       letter: string;
       direction: Direction;
       from: { x: number; y: number };
-      jumped: boolean;
+      /** How the player got past the obstacle, "none" for a plain step. */
+      action: SpecialAction;
       finished: boolean;
     }
   | { kind: "fall"; tile: FloorTile }
+  | { kind: "bump"; tile: FloorTile }
   | { kind: "jump-start"; tile: FloorTile }
   | JumpFail;
 
@@ -29,6 +31,8 @@ export interface RunStats {
   misses: number;
   falls: number;
   jumpFails: number;
+  /** Wrong obstacles run into at a word's end. */
+  bumps: number;
   startedAt: number | null;
   finishedAt: number | null;
 }
@@ -39,21 +43,20 @@ export interface RunStats {
  * Only a trap hole locks input. Scoring is left to the scoring step.
  */
 export class Game {
-  readonly map: GameMap;
   player!: PlayerState;
   stats!: RunStats;
   private targets: Target[] = [];
   private jump: { target: Target; startedAt: number } | null = null;
   private lockedUntil = -Infinity;
 
-  constructor(map: GameMap, private now: () => number = () => performance.now()) {
-    this.map = map;
+  constructor(readonly course: Course, private now: () => number = () => performance.now()) {
     this.reset();
   }
 
   reset(): void {
-    this.player = { x: this.map.start.x, y: this.map.start.y, score: 0, combo: 0, bestCombo: 0 };
-    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
+    const start = this.course.restart();
+    this.player = { x: start.x, y: start.y, score: 0, combo: 0, bestCombo: 0 };
+    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, bumps: 0, startedAt: null, finishedAt: null };
     this.jump = null;
     this.lockedUntil = -Infinity;
     this.refreshTargets();
@@ -86,14 +89,14 @@ export class Game {
 
   handleLetter(raw: string): MoveResult {
     const letter = raw.toUpperCase();
-    if (!/^[A-Z]$/.test(letter) || this.finished || this.lockRemainingMs > 0) return { kind: "ignored" };
+    if (!this.course.keys.test(letter) || this.finished || this.lockRemainingMs > 0) return { kind: "ignored" };
 
     this.stats.startedAt ??= this.now();
     this.update();
 
     if (this.jump) {
       const { target } = this.jump;
-      return target.tile.letter === letter ? this.moveTo(target, true) : this.failJump(target.tile, "wrong-key");
+      return target.tile.letter === letter ? this.moveTo(target) : this.failJump(target.tile, "wrong-key");
     }
 
     const target = this.targets.find((t) => t.tile.letter === letter);
@@ -110,16 +113,25 @@ export class Game {
       this.stats.falls++;
       this.player.combo = 0;
       this.lockedUntil = this.now() + TRAP_LOCK_MS;
+      this.course.fell(target);
       return { kind: "fall", tile };
+    }
+    if (target.solid) {
+      this.stats.bumps++;
+      this.player.combo = 0;
+      this.course.bumped(target);
+      return { kind: "bump", tile };
     }
     if (isBarrier(tile)) {
       this.jump = { target, startedAt: this.now() };
       return { kind: "jump-start", tile };
     }
-    return this.moveTo(target, false);
+    return this.moveTo(target);
   }
 
-  private moveTo({ tile, landing, direction }: Target, jumped: boolean): MoveResult {
+  private moveTo(target: Target): MoveResult {
+    const { tile, landing, direction } = target;
+    const letter = tile.letter; // the course may relabel the tile once it is used
     const from = { x: this.player.x, y: this.player.y };
     this.jump = null;
     this.player.x = landing.x;
@@ -128,10 +140,10 @@ export class Game {
     this.player.bestCombo = Math.max(this.player.bestCombo, this.player.combo);
     this.stats.moves++;
 
-    const finished = isFinish(this.map, this.player);
+    const finished = this.course.moved(target);
     if (finished) this.stats.finishedAt = this.now();
     this.refreshTargets();
-    return { kind: "move", letter: tile.letter, direction, from, jumped, finished };
+    return { kind: "move", letter, direction, from, action: tile.obstacle?.action ?? "none", finished };
   }
 
   private failJump(tile: FloorTile, reason: JumpFail["reason"]): JumpFail {
@@ -142,6 +154,6 @@ export class Game {
   }
 
   private refreshTargets(): void {
-    this.targets = this.finished ? [] : getTargets(this.map, this.player);
+    this.targets = this.finished ? [] : this.course.targetsFrom(this.player);
   }
 }

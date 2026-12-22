@@ -7,27 +7,71 @@
   </head>
   <body>
     <main id="app">
-      <header class="hud">
-        <h1>TYPE RUN</h1>
-        <dl class="stats">
-          <div><dt>時間</dt><dd id="stat-time">0.00</dd></div>
-          <div><dt>前進</dt><dd id="stat-progress">0</dd></div>
-          <div><dt>掉洞</dt><dd id="stat-falls">0</dd></div>
-          <div><dt>跳失敗</dt><dd id="stat-jump-fails">0</dd></div>
-          <div><dt>打錯</dt><dd id="stat-misses">0</dd></div>
-        </dl>
-      </header>
-      <section class="viewport" id="viewport" aria-label="地圖">
-        <div class="track" id="track"></div>
-        <p class="lock-badge" id="lock" hidden></p>
-        <div class="finish-overlay" id="finish" hidden>
-          <p class="finish-title">完成！</p>
-          <p id="finish-detail"></p>
-          <button type="button" id="copy-map">複製這張地圖的連結</button>
-          <p class="hint">按 Enter 換一張新地圖</p>
+      <section class="menu" id="menu"></section>
+      <section class="screen" id="reading" hidden>
+        <h2 id="reading-title"></h2>
+        <p class="article-text" id="reading-text" lang="en"></p>
+        <p class="source" id="reading-source"></p>
+        <p>記住這篇文章。開始後就看不到了，要憑記憶把它打出來。</p>
+        <div class="actions">
+          <button type="button" class="primary" id="reading-start">記好了，開始</button>
+          <button type="button" class="secondary" id="reading-menu">換一篇</button>
         </div>
       </section>
-      <p class="help">輸入高亮地板上的字母移動：只能往前、左、右。Esc 換一張新地圖。</p>
+      <section id="run" hidden>
+        <header class="hud">
+          <h1>TYPE RUN</h1>
+          <dl class="stats">
+            <div><dt>時間</dt><dd id="stat-time">0.00</dd></div>
+            <div><dt>前進</dt><dd id="stat-progress">0</dd></div>
+            <div><dt>掉洞</dt><dd id="stat-falls">0</dd></div>
+            <div><dt>跳失敗</dt><dd id="stat-jump-fails">0</dd></div>
+            <div><dt>打錯</dt><dd id="stat-misses">0</dd></div>
+          </dl>
+        </header>
+        <div class="board">
+          <section class="viewport" id="viewport" aria-label="地圖">
+            <div class="track" id="track"></div>
+            <p class="lock-badge" id="lock" hidden></p>
+            <div class="finish-overlay" id="finish" hidden>
+              <p class="finish-title">完成！</p>
+              <p id="finish-detail"></p>
+              <button type="button" id="copy-map">複製這張地圖的連結</button>
+              <p class="hint">按 Enter 換一張新地圖</p>
+            </div>
+          </section>
+          <aside class="guide" aria-labelledby="guide-title">
+            <h2 id="guide-title">障礙怎麼過</h2>
+            <p class="note" id="guide-note" hidden>打完一個字，三種障礙會並排。選原文接下來的那一個：空格、逗號或句號。</p>
+            <ul>
+              <li><span class="tile special ditch"></span><span><b>溝：按空白鍵</b>跳過去</span></li>
+              <li><span class="tile special low_barrier"></span><span><b>矮欄：按逗號 ,</b>從下面滑過去</span></li>
+              <li><span class="tile special wall"></span><span><b>牆：按句號 .</b>翻過去</span></li>
+              <li><span class="tile special high_barrier"><span class="taps">×2</span></span><span><b>欄杆：字母快速連打兩次</b>跳到後面一格</span></li>
+              <li><span class="tile trap"></span><span><b>洞：別踩</b>掉下去會鎖鍵盤 3 秒</span></li>
+              <li><span class="tile blocked"></span><span><b>紅斜紋：不能走</b>繞過去</span></li>
+            </ul>
+          </aside>
+        </div>
+        <div class="run-foot">
+          <p class="help" id="help"></p>
+          <button type="button" class="secondary" id="run-menu">換難度</button>
+        </div>
+      </section>
+      <section class="screen" id="result" hidden>
+        <h2 id="result-heading"></h2>
+        <p class="article-text" id="result-text" lang="en"></p>
+        <dl class="result-stats">
+          <div><dt>正確率</dt><dd id="result-accuracy"></dd></div>
+          <div><dt>時間</dt><dd id="result-time"></dd></div>
+        </dl>
+        <p class="source" id="result-detail"></p>
+        <div class="actions">
+          <button type="button" class="primary" id="result-again">再玩一次</button>
+          <button type="button" class="secondary" id="result-compare"></button>
+          <button type="button" class="secondary" id="result-menu">換一篇</button>
+        </div>
+      </section>
     </main>
     <div class="keyboard-gate" id="keyboard-gate" role="dialog" aria-modal="true" aria-labelledby="keyboard-gate-title" hidden>
       <p class="keyboard-gate-icon" aria-hidden="true">⌨️</p>
