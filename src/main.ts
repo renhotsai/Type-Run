@@ -1,10 +1,13 @@
 import "./style.css";
+import { ArticleCourse } from "./articleCourse";
+import type { Article } from "./articles";
+import { renderMenu, renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
 import { Game, type MoveResult } from "./game";
 import { generateMap } from "./generator";
 import { LetterInput } from "./input";
 import { mountKeyboardGate } from "./keyboardGate";
-import { validateMap } from "./map";
+import { mapCourse, validateMap } from "./map";
 import { Renderer } from "./render";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
 
@@ -20,104 +23,206 @@ const stat = {
   misses: $("stat-misses"),
 };
 const finishEl = $("finish");
-const helpEl = document.querySelector(".help")!;
-const helpText = helpEl.textContent;
 
-// A shared link opens its own map; anything else starts on a random one.
-let { game, renderer, playable } = createRun(seedFromUrl(location.href) ?? randomSeed());
+interface Run {
+  game: Game;
+  renderer: Renderer;
+  seed: number;
+  /** Set when the run writes an article, null on a random map. */
+  writing: { article: Article; course: ArticleCourse } | null;
+  playable: boolean;
+}
 
-function createRun(seed: number) {
+const SCREENS = ["menu", "reading", "run", "result"] as const;
+let screen: (typeof SCREENS)[number] = "menu";
+let run: Run | null = null;
+/** The article on the reading screen. */
+let reading: Article | null = null;
+
+function show(next: typeof screen): void {
+  screen = next;
+  for (const id of SCREENS) $(id).hidden = id !== next;
+  if (next !== "run") run = null;
+}
+
+function openMenu(): void {
+  forgetSharedMap();
+  show("menu");
+  $("levels").querySelector("button")!.focus();
+}
+
+/** The address must stop pointing at a shared map once the player leaves it. */
+function forgetSharedMap(): void {
+  history.replaceState(history.state, "", urlWithoutSeed(location.href));
+}
+
+function startEasy(seed = randomSeed()): void {
   const map = generateMap(seed);
   const { ok, errors } = validateMap(map);
   if (!ok) console.error(`Map ${seed} failed validation`, errors);
-  helpEl.textContent = ok ? helpText : "地圖驗證失敗，請按 Esc 換一張（詳見 console）。";
-  const game = new Game(map);
-  return { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), playable: ok };
+  $("help").textContent = ok
+    ? "輸入高亮地板上的字母移動：只能往前、左、右。Esc 換一張新地圖。"
+    : "地圖驗證失敗，請按 Esc 換一張（詳見 console）。";
+  startRun(new Game(mapCourse(map)), seed, null, ok);
 }
 
-function elapsedMs(): number {
-  const { startedAt, finishedAt } = game.stats;
-  if (startedAt === null) return 0;
-  return (finishedAt ?? performance.now()) - startedAt;
+function openReading(article: Article): void {
+  reading = article;
+  $("reading-title").textContent = article.title;
+  $("reading-text").textContent = article.text;
+  $("reading-source").textContent = article.source ?? "";
+  show("reading");
+  $("reading-start").focus();
 }
 
-function updateHud(): void {
-  const ms = elapsedMs();
-  stat.time.textContent = (ms / 1000).toFixed(2);
-  stat.progress.textContent = `${game.player.y} / ${game.map.length - 1}`;
+function startArticle(article: Article): void {
+  const seed = randomSeed();
+  const course = new ArticleCourse(article.text, seed);
+  $("help").textContent = "憑記憶打出文章，大小寫不用管。Esc 重看文章，從頭開始。";
+  startRun(new Game(course), seed, { article, course }, true);
+}
+
+function startRun(game: Game, seed: number, writing: Run["writing"], playable: boolean): void {
+  // Give up focus, so keys go to the game and not to the button that started it.
+  (document.activeElement as HTMLElement | null)?.blur();
+  finishEl.hidden = true;
+  show("run");
+  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, writing, playable };
+  updateHud(run);
+}
+
+function elapsedMs({ stats }: Game): number {
+  if (stats.startedAt === null) return 0;
+  return (stats.finishedAt ?? performance.now()) - stats.startedAt;
+}
+
+function updateHud({ game, writing }: Run): void {
+  stat.time.textContent = (elapsedMs(game) / 1000).toFixed(2);
+  stat.progress.textContent = writing
+    ? `${Math.floor(writing.course.progress * 100)}%`
+    : `${game.player.y} / ${game.course.rows - 1}`;
   stat.falls.textContent = String(game.stats.falls);
   stat.jumpFails.textContent = String(game.stats.jumpFails);
   stat.misses.textContent = String(game.stats.misses);
 }
 
-function showFinish(): void {
+function showFinish({ game, writing }: Run): void {
   const s = game.stats;
-  $("finish-detail").textContent =
-    `${(elapsedMs() / 1000).toFixed(2)} 秒 · 掉洞 ${s.falls} · 跳失敗 ${s.jumpFails} · 打錯 ${s.misses}`;
+  const seconds = (elapsedMs(game) / 1000).toFixed(2);
+  if (writing) {
+    showResult(writing, seconds, `撞錯障礙 ${s.bumps} · 掉洞 ${s.falls} · 跳失敗 ${s.jumpFails} · 打錯 ${s.misses}`);
+    return;
+  }
+  $("finish-detail").textContent = `${seconds} 秒 · 掉洞 ${s.falls} · 跳失敗 ${s.jumpFails} · 打錯 ${s.misses}`;
   finishEl.hidden = false;
 }
 
-/** Every restart is a new map, so the address must stop pointing at a shared one. */
-function restart(): void {
-  history.replaceState(history.state, "", urlWithoutSeed(location.href));
-  ({ game, renderer, playable } = createRun(randomSeed()));
-  finishEl.hidden = true;
-  updateHud();
+function showResult({ article, course }: NonNullable<Run["writing"]>, seconds: string, detail: string): void {
+  let showsOwn = false;
+  const toggle = () => {
+    showsOwn = !showsOwn;
+    $("result-heading").textContent = showsOwn ? "你打出來的文章" : "原文";
+    $("result-compare").textContent = showsOwn ? "對照原文" : "看我打的";
+    if (showsOwn) renderWritten($("result-text"), course.written);
+    else $("result-text").textContent = article.text;
+  };
+  toggle();
+  $("result-compare").onclick = toggle;
+  // Rounded down, so 100% always means no mistakes.
+  $("result-accuracy").textContent = `${Math.floor(course.accuracy * 100)}%`;
+  $("result-time").textContent = `${seconds} 秒`;
+  $("result-detail").textContent = detail;
+  show("result");
 }
 
-function present(result: MoveResult): void {
+/** Esc, or Enter after finishing: the same kind of run from the beginning. */
+function restart(): void {
+  if (run?.writing) {
+    openReading(run.writing.article);
+  } else if (run) {
+    forgetSharedMap(); // every restart is a new map
+    startEasy();
+  }
+}
+
+function present(run: Run, result: MoveResult): void {
   if (result.kind === "ignored") return;
-  renderer.sync();
-  renderer.feedback(result);
-  updateHud();
-  if (result.kind === "move" && result.finished) showFinish();
+  run.renderer.sync();
+  run.renderer.feedback(result);
+  updateHud(run);
+  if (result.kind === "move" && result.finished) showFinish(run);
 }
 
 /** Show a jump that ran out of time. */
-function expireJump(): void {
-  const expired = game.update();
-  if (expired) present(expired);
+function expireJump(run: Run): void {
+  const expired = run.game.update();
+  if (expired) present(run, expired);
 }
 
-const input = new LetterInput((letter) => {
-  if (!playable) return;
-  expireJump(); // a late second tap must show the failure before starting over
-  present(game.handleLetter(letter));
-});
+const input = new LetterInput(
+  (letter) => {
+    if (!run) return;
+    expireJump(run); // a late second tap must show the failure before starting over
+    present(run, run.game.handleLetter(letter));
+  },
+  // Outside a run, keys such as Space belong to the buttons on screen.
+  (letter) => !!run?.playable && !run.game.finished && run.game.course.keys.test(letter),
+);
 input.attach(window);
 
+renderMenu($("levels"), () => startEasy(), openReading);
+$("reading-start").addEventListener("click", () => reading && startArticle(reading));
+$("result-again").addEventListener("click", () => reading && openReading(reading));
+for (const id of ["reading-menu", "run-menu", "result-menu"]) $(id).addEventListener("click", openMenu);
+
 const copyMapButton = $("copy-map") as HTMLButtonElement;
+const mapLink = () => urlWithSeed(location.href, run!.seed);
 mountCopyButton(
   window,
   copyMapButton,
-  () => urlWithSeed(location.href, game.map.seed),
+  mapLink,
   { copied: "已複製連結", failed: "無法複製，請改複製網址列" },
   (link) => {
     // The failure can arrive late, after the player moved on to another map.
-    if (link === urlWithSeed(location.href, game.map.seed)) history.replaceState(history.state, "", link);
+    if (run && !run.writing && link === mapLink()) history.replaceState(history.state, "", link);
   },
 );
 // Give up focus once used, so the next Enter starts a new map instead of copying again.
 copyMapButton.addEventListener("click", () => copyMapButton.blur());
 
 window.addEventListener("keydown", (e) => {
-  if (e.repeat || (e.target === copyMapButton && e.key === "Enter")) return;
-  if (e.key === "Escape" || (e.key === "Enter" && game.finished)) {
+  const onButton = e.target instanceof HTMLButtonElement;
+  if (e.repeat) {
+    // A held Enter must not click through one screen after another.
+    if (onButton && e.key === "Enter") e.preventDefault();
+    return;
+  }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (screen === "run") restart();
+    else if (screen !== "menu") openMenu();
+  } else if (e.key === "Enter" && !onButton && run?.game.finished) {
     e.preventDefault();
     restart();
   }
 });
 
 function tick(): void {
-  expireJump();
-  renderer.syncLock();
-  if (game.stats.startedAt !== null && !game.finished) updateHud();
+  if (run) {
+    expireJump(run);
+    run.renderer.syncLock();
+    if (run.game.stats.startedAt !== null && !run.game.finished) updateHud(run);
+  }
   requestAnimationFrame(tick);
 }
-updateHud();
 requestAnimationFrame(tick);
+
+// A shared link opens its own map; anything else starts on the menu.
+const sharedSeed = seedFromUrl(location.href);
+if (sharedSeed === null) openMenu();
+else startEasy(sharedSeed);
 
 // Exposed for debugging in the browser console (dev server only).
 if (import.meta.env.DEV) {
-  Object.defineProperty(window, "typeRun", { get: () => ({ game, seed: game.map.seed }) });
+  Object.defineProperty(window, "typeRun", { get: () => run });
 }

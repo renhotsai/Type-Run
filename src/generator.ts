@@ -15,16 +15,13 @@ const WARM_UP_DENSITY = 0.13;
 const MIDDLE_DENSITY = [0.25, 0.45] as const;
 const FINAL_DENSITY = 0.6;
 
-type Rng = () => number;
+export type Rng = () => number;
 type ObstacleKind = "blocked" | "trap" | "barrier";
-const KINDS: readonly ObstacleKind[] = ["blocked", "trap", "barrier"];
+export const KINDS: readonly ObstacleKind[] = ["blocked", "trap", "barrier"];
 
 /**
  * Seed → map. The same seed always gives the same map, and shared links rely on
  * that: any change to the order or number of random draws changes every link.
- *
- * Obstacles are placed first and letters second, so the letters can come from
- * somewhere else later (article difficulty, issue #8).
  */
 export function generateMap(seed: number): GameMap {
   const rng = mulberry32(seed);
@@ -34,11 +31,13 @@ export function generateMap(seed: number): GameMap {
   return map;
 }
 
+export function floorRow(y: number): FloorTile[] {
+  return range(0, MAP_WIDTH).map((x) => ({ id: `${x},${y}`, x, y, letter: "", type: "normal" }));
+}
+
 function emptyMap(seed: number): GameMap {
   const tiles: FloorTile[] = [];
-  for (let y = 0; y < MAP_LENGTH; y++) {
-    for (let x = 0; x < MAP_WIDTH; x++) tiles.push({ id: `${x},${y}`, x, y, letter: "", type: "normal" });
-  }
+  for (let y = 0; y < MAP_LENGTH; y++) tiles.push(...floorRow(y));
   const start = { x: Math.floor(MAP_WIDTH / 2), y: 0 };
   return { seed, width: MAP_WIDTH, length: MAP_LENGTH, tiles, start, finish: { x: start.x, y: MAP_LENGTH - 1 } };
 }
@@ -79,7 +78,14 @@ function density(y: number): number {
   return from + ((to - from) * (y - WARM_UP_ROWS)) / (finalStart - 1 - WARM_UP_ROWS);
 }
 
-function tryPlace(map: GameMap, x: number, y: number, kind: ObstacleKind): boolean {
+/** Put an obstacle on a floor tile unless it breaks the row below; `fits` can ask for more. */
+export function tryPlace(
+  map: GameMap,
+  x: number,
+  y: number,
+  kind: ObstacleKind,
+  fits: (map: GameMap, y: number) => boolean = () => true,
+): boolean {
   const tile = getTile(map, x, y)!;
   const before = getTile(map, x, y - 1);
   if (isBarrier(before)) return false; // the jump lands here
@@ -90,7 +96,7 @@ function tryPlace(map: GameMap, x: number, y: number, kind: ObstacleKind): boole
   } else {
     tile.type = kind;
   }
-  if (canLeaveRow(map, y - 1) && loneTiles(map, y) <= MAX_LONE_TILES) return true;
+  if (canLeaveRow(map, y - 1) && loneTiles(map, y) <= MAX_LONE_TILES && fits(map, y - 1)) return true;
   tile.type = "normal";
   delete tile.obstacle;
   return false;
@@ -102,14 +108,18 @@ function loneTiles(map: GameMap, y: number): number {
   return range(0, map.width).filter((x) => isFloor(x) && !isFloor(x - 1) && !isFloor(x + 1)).length;
 }
 
+/** A tile that can be passed, with one behind it that can be passed too. */
+export function opensForward(map: GameMap, x: number, y: number): boolean {
+  return [getTile(map, x, y), getTile(map, x, y + 1)].every((tile) => isWalkable(tile) || isBarrier(tile));
+}
+
 /** Enough columns lead forward, and no stretch of floor is a dead end. */
 function canLeaveRow(map: GameMap, y: number): boolean {
   let forwardColumns = 0;
   let stretchIsDeadEnd = false;
   for (let x = 0; x <= map.width; x++) {
     const tile = getTile(map, x, y);
-    const next = getTile(map, x, y + 1);
-    const leadsForward = (isWalkable(tile) || isBarrier(tile)) && (isWalkable(next) || isBarrier(next));
+    const leadsForward = opensForward(map, x, y);
     if (leadsForward) forwardColumns++;
     if (isWalkable(tile)) {
       const startsStretch = !isWalkable(getTile(map, x - 1, y));
@@ -143,11 +153,11 @@ function fillLetters(map: GameMap, rng: Rng): void {
   }
 }
 
-function range(from: number, to: number): number[] {
+export function range(from: number, to: number): number[] {
   return Array.from({ length: to - from }, (_, i) => from + i);
 }
 
-function shuffled<T>(items: readonly T[], rng: Rng): T[] {
+export function shuffled<T>(items: readonly T[], rng: Rng): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -157,7 +167,7 @@ function shuffled<T>(items: readonly T[], rng: Rng): T[] {
 }
 
 /** Small seeded generator (mulberry32): 32-bit seed → numbers in [0, 1). */
-function mulberry32(seed: number): Rng {
+export function mulberry32(seed: number): Rng {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

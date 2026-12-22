@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LetterInput, letterFromKey } from "../src/input";
+import { LetterInput, charFromKey } from "../src/input";
 
 const key = (k: string, extra: Partial<{ repeat: boolean; code: string; ctrlKey: boolean }> = {}) => ({
   key: k,
@@ -10,24 +10,30 @@ const key = (k: string, extra: Partial<{ repeat: boolean; code: string; ctrlKey:
   altKey: false,
 });
 
-describe("letterFromKey", () => {
-  it("accepts A–Z only", () => {
-    expect(letterFromKey(key("a"))).toBe("A");
-    expect(letterFromKey(key("Q"))).toBe("Q");
-    expect(letterFromKey(key(" ", { code: "Space" }))).toBeNull();
-    expect(letterFromKey(key("Enter"))).toBeNull();
-    expect(letterFromKey(key("1", { code: "Digit1" }))).toBeNull();
+describe("charFromKey", () => {
+  it("accepts A–Z, space, comma and period only", () => {
+    expect(charFromKey(key("a"))).toBe("A");
+    expect(charFromKey(key("Q"))).toBe("Q");
+    expect(charFromKey(key(" ", { code: "Space" }))).toBe(" ");
+    expect(charFromKey(key(",", { code: "Comma" }))).toBe(",");
+    expect(charFromKey(key(".", { code: "Period" }))).toBe(".");
+    expect(charFromKey(key("<", { code: "Comma" }))).toBeNull();
+    expect(charFromKey(key("Enter"))).toBeNull();
+    expect(charFromKey(key("1", { code: "Digit1" }))).toBeNull();
   });
   it("falls back to the physical key under an IME", () => {
-    expect(letterFromKey({ key: "Process", code: "KeyJ" })).toBe("J");
-    expect(letterFromKey({ key: "ф", code: "KeyA" })).toBe("A");
-    expect(letterFromKey({ key: "ㄇ", code: "KeyA" })).toBe("A");
+    expect(charFromKey({ key: "Process", code: "KeyJ" })).toBe("J");
+    expect(charFromKey({ key: "ф", code: "KeyA" })).toBe("A");
+    expect(charFromKey({ key: "ㄇ", code: "KeyA" })).toBe("A");
+    expect(charFromKey({ key: "ㄝ", code: "Comma" })).toBe(",");
+    expect(charFromKey({ key: "。", code: "Period" })).toBe(".");
+    expect(charFromKey({ key: "Process", code: "Space" })).toBe(" ");
   });
   it("does not turn ASCII punctuation on letter keys into letters (Dvorak/AZERTY)", () => {
-    expect(letterFromKey({ key: "'", code: "KeyQ" })).toBeNull();
-    expect(letterFromKey({ key: ",", code: "KeyM" })).toBeNull();
-    expect(letterFromKey({ key: ";", code: "KeyZ" })).toBeNull();
-    expect(letterFromKey({ key: "ğ", code: "KeyE" })).toBeNull(); // Turkish F: non-ASCII Latin is a real letter key
+    expect(charFromKey({ key: "'", code: "KeyQ" })).toBeNull();
+    expect(charFromKey({ key: ",", code: "KeyM" })).toBe(","); // AZERTY: the comma itself
+    expect(charFromKey({ key: ";", code: "KeyZ" })).toBeNull();
+    expect(charFromKey({ key: "ğ", code: "KeyE" })).toBeNull(); // Turkish F: non-ASCII Latin is a real letter key
   });
 });
 
@@ -60,6 +66,15 @@ describe("LetterInput", () => {
     input.keyup(key("a"));
     input.keydown(key("d"));
     expect(got).toEqual(["A", "S", "D"]);
+  });
+
+  it("leaves characters the game doesn't want to the page", () => {
+    const got: string[] = [];
+    const input = new LetterInput((l) => got.push(l));
+    expect(input.keydown(key(" ", { code: "Space" }))).toBe(false);
+    const all = new LetterInput((l) => got.push(l), () => true);
+    expect(all.keydown(key(" ", { code: "Space" }))).toBe(true);
+    expect(got).toEqual([" "]);
   });
 
   it("ignores shortcuts with modifiers", () => {

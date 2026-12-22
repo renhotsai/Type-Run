@@ -1,6 +1,6 @@
 import { JUMP_WINDOW_MS, type Game, type MoveResult } from "./game";
-import { isWalkable } from "./map";
-import type { Direction } from "./types";
+import { isBarrier } from "./map";
+import { MAP_WIDTH, type Direction, type FloorTile, type SpecialAction } from "./types";
 
 const TILE = 72;
 const GAP = 8;
@@ -8,6 +8,18 @@ const STEP = TILE + GAP;
 const VISIBLE_ROWS = 9;
 /** Player's row sits this many rows above the bottom edge of the viewport. */
 const PLAYER_ROW_OFFSET = 2;
+
+/** How the player's body moves past each kind of obstacle. */
+const BODY_ANIMATION: Partial<Record<SpecialAction, BodyAnimation>> = { jump: "hop", slide: "slide", climb: "climb" };
+const BODY_ANIMATIONS = ["hop", "slide", "climb", "fall", "bump"] as const;
+type BodyAnimation = (typeof BODY_ANIMATIONS)[number];
+
+interface DrawnTile {
+  tile: FloorTile;
+  el: HTMLElement;
+  type: string;
+  letter: string;
+}
 
 const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "→" };
 
@@ -17,7 +29,7 @@ const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "
  * arrives before the previous animation ends.
  */
 export class Renderer {
-  private tiles = new Map<string, HTMLElement>();
+  private tiles = new Map<string, DrawnTile>();
   private player: HTMLElement;
   /** Inner element, so hop / fall animations don't fight the position transform. */
   private body: HTMLElement;
@@ -29,25 +41,11 @@ export class Renderer {
     private track: HTMLElement,
     private lockBadge: HTMLElement,
   ) {
-    const { map } = game;
     track.replaceChildren(); // the previous run's map
     viewport.style.setProperty("--tile", `${TILE}px`);
     viewport.style.setProperty("--jump-window", `${JUMP_WINDOW_MS}ms`);
-    viewport.style.width = `${map.width * STEP - GAP + 2 * GAP}px`;
+    viewport.style.width = `${MAP_WIDTH * STEP - GAP + 2 * GAP}px`;
     viewport.style.height = `${VISIBLE_ROWS * STEP}px`;
-    track.style.height = `${map.length * STEP}px`;
-
-    for (const tile of map.tiles) {
-      const el = document.createElement("div");
-      el.className = `tile ${tile.type}`;
-      if (tile.obstacle) el.classList.add(tile.obstacle.type);
-      if (tile.y === map.finish.y && isWalkable(tile)) el.classList.add("finish-line");
-      el.style.transform = this.tileTransform(tile.x, tile.y);
-      el.innerHTML = `<span class="letter">${tile.letter}</span><span class="dir"></span>`;
-      if (tile.obstacle?.action === "jump") el.insertAdjacentHTML("beforeend", `<span class="taps">×2</span>`);
-      track.appendChild(el);
-      this.tiles.set(tile.id, el);
-    }
 
     this.player = document.createElement("div");
     this.player.className = "player";
@@ -59,21 +57,56 @@ export class Renderer {
   }
 
   private tileTransform(x: number, y: number): string {
-    // y grows forward = upward on screen.
-    return `translate(${GAP + x * STEP}px, ${(this.game.map.length - 1 - y) * STEP}px)`;
+    // y grows forward = upward on screen; row 0 is the bottom row before the camera moves.
+    return `translate(${GAP + x * STEP}px, ${(VISIBLE_ROWS - 1 - y) * STEP}px)`;
+  }
+
+  /** Match the drawn tiles to the course, which can add, drop and relabel them as the run goes. */
+  private syncTiles(): void {
+    const current = new Set(this.game.course.tiles);
+    for (const [id, drawn] of this.tiles) {
+      if (current.has(drawn.tile)) continue;
+      drawn.el.remove();
+      this.tiles.delete(id);
+    }
+    for (const tile of current) {
+      const drawn = this.tiles.get(tile.id) ?? this.addTile(tile);
+      if (drawn.type !== tile.type) {
+        drawn.el.classList.replace(drawn.type, tile.type);
+        drawn.type = tile.type;
+      }
+      if (drawn.letter !== tile.letter) {
+        drawn.el.querySelector(".letter")!.textContent = tile.letter;
+        drawn.letter = tile.letter;
+      }
+    }
+  }
+
+  private addTile(tile: FloorTile): DrawnTile {
+    const el = document.createElement("div");
+    el.className = `tile ${tile.type}`;
+    if (tile.obstacle) el.classList.add(tile.obstacle.type);
+    if (this.game.course.isFinishLine(tile)) el.classList.add("finish-line");
+    el.style.transform = this.tileTransform(tile.x, tile.y);
+    el.innerHTML = `<span class="letter"></span><span class="dir"></span>`;
+    if (isBarrier(tile)) el.insertAdjacentHTML("beforeend", `<span class="taps">×2</span>`);
+    this.track.insertBefore(el, this.player);
+    const drawn = { tile, el, type: tile.type, letter: "" };
+    this.tiles.set(tile.id, drawn);
+    return drawn;
   }
 
   /** Update everything from game state. `instant` skips transitions (reset). */
   sync(instant = false): void {
-    const { player, map } = this.game;
+    const { player, course } = this.game;
     this.viewport.classList.toggle("instant", instant);
+    this.syncTiles();
 
     this.player.style.transform = this.tileTransform(player.x, player.y);
 
     // Camera: keep the player PLAYER_ROW_OFFSET rows above the bottom, clamped to the map.
-    const bottomRow = Math.max(0, Math.min(player.y - PLAYER_ROW_OFFSET, map.length - VISIBLE_ROWS));
-    const offset = (map.length - VISIBLE_ROWS - bottomRow) * STEP;
-    this.track.style.transform = `translateY(${-Math.max(0, offset)}px)`;
+    const bottomRow = Math.max(0, Math.min(player.y - PLAYER_ROW_OFFSET, course.rows - VISIBLE_ROWS));
+    this.track.style.transform = `translateY(${bottomRow * STEP}px)`;
 
     for (const el of this.highlighted) {
       el.classList.remove("target", "current", "armed", "jump-fail");
@@ -81,11 +114,11 @@ export class Renderer {
       el.querySelector(".dir")!.textContent = "";
     }
     this.highlighted = [];
-    const cur = this.tiles.get(`${player.x},${player.y}`)!;
+    const cur = this.tiles.get(`${player.x},${player.y}`)!.el;
     cur.classList.add("current");
     this.highlighted.push(cur);
     for (const t of this.game.getTargets()) {
-      const el = this.tiles.get(t.tile.id)!;
+      const el = this.tiles.get(t.tile.id)!.el;
       el.classList.add("target");
       el.querySelector(".dir")!.textContent = ARROW[t.direction];
       this.highlighted.push(el);
@@ -97,7 +130,7 @@ export class Renderer {
     this.syncLock();
 
     if (instant) {
-      this.body.classList.remove("hop", "fall");
+      this.body.classList.remove(...BODY_ANIMATIONS);
       void this.viewport.offsetHeight; // flush so transitions resume next frame
       this.viewport.classList.remove("instant");
     }
@@ -119,25 +152,28 @@ export class Renderer {
 
   feedback(result: MoveResult): void {
     // Set before anything flushes styles, so player and camera both keep pace with the hop.
-    this.viewport.classList.toggle("jumping", result.kind === "move" && result.jumped);
+    this.viewport.classList.toggle("jumping", result.kind === "move" && result.action !== "none");
     if (result.kind === "miss") {
       restartAnimation(this.viewport, "miss");
     } else if (result.kind === "move") {
-      const el = this.tiles.get(`${this.game.player.x},${this.game.player.y}`)!;
+      const { el, tile } = this.tiles.get(`${this.game.player.x},${this.game.player.y}`)!;
+      el.classList.toggle("filled", !!tile.filled);
       restartAnimation(el, "hit");
-      if (result.jumped) this.animateBody("hop");
-    } else if (result.kind === "fall") {
+      const animation = BODY_ANIMATION[result.action];
+      if (animation) this.animateBody(animation);
+    } else if (result.kind === "fall" || result.kind === "bump") {
       const { x, y } = this.game.player;
       this.body.style.setProperty("--dx", `${(result.tile.x - x) * STEP}px`);
       this.body.style.setProperty("--dy", `${(y - result.tile.y) * STEP}px`);
-      this.animateBody("fall");
+      this.animateBody(result.kind);
+      if (result.kind === "bump") restartAnimation(this.tiles.get(result.tile.id)!.el, "bumped");
     } else if (result.kind === "jump-fail") {
-      restartAnimation(this.tiles.get(result.tile.id)!, "jump-fail");
+      restartAnimation(this.tiles.get(result.tile.id)!.el, "jump-fail");
     }
   }
 
-  private animateBody(cls: "hop" | "fall"): void {
-    this.body.classList.remove("hop", "fall");
+  private animateBody(cls: BodyAnimation): void {
+    this.body.classList.remove(...BODY_ANIMATIONS);
     restartAnimation(this.body, cls);
   }
 }

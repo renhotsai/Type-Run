@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Game, JUMP_WINDOW_MS, TRAP_LOCK_MS } from "../src/game";
-import { parseMap } from "../src/map";
+import { mapCourse, parseMap } from "../src/map";
 
 const rows = ["VWXYZ", "PQRST", "KLMNO", "FGHIJ", "ABCDE"];
-const make = () => new Game(parseMap(rows, { x: 2, y: 0 }), () => 0);
+const make = () => new Game(mapCourse(parseMap(rows, { x: 2, y: 0 })), () => 0);
 
 describe("Game", () => {
   it("moves forward/left/right on the matching letter", () => {
@@ -48,7 +48,7 @@ describe("obstacles", () => {
   // From H: left G is a hole, forward M is a barrier, right I is a normal tile.
   const setup = () => {
     const clock = { t: 0 };
-    const g = new Game(parseMap(["ABCDE", "VWX2YZ", "KLPNO", "PQM2RS", "FGoHIJ"], { x: 2, y: 0 }), () => clock.t);
+    const g = new Game(mapCourse(parseMap(["ABCDE", "VWX2YZ", "KLPNO", "PQM2RS", "FGoHIJ"], { x: 2, y: 0 })), () => clock.t);
     return { g, clock, pos: () => [g.player.x, g.player.y] };
   };
 
@@ -83,7 +83,7 @@ describe("obstacles", () => {
     expect(pos()).toEqual([2, 0]);
     clock.t = JUMP_WINDOW_MS;
     expect(g.update()).toBeNull();
-    expect(g.handleLetter("M")).toMatchObject({ kind: "move", jumped: true, direction: "forward" });
+    expect(g.handleLetter("M")).toMatchObject({ kind: "move", action: "jump", direction: "forward" });
     expect(pos()).toEqual([2, 2]);
     expect(g.stats).toMatchObject({ moves: 1, jumpFails: 0 });
   });

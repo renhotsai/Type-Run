@@ -10,6 +10,11 @@ Design doc: TYPE RUN 遊戲企劃書 v0.8. Every run is a new map generated from
 
 The `main` branch deploys to Vercel automatically on every merge, and each pull request gets its own preview URL. Vercel runs the unit tests before every build, so a failing test blocks the deploy.
 
+## Difficulties
+
+- **Easy**: no article. Every run is a random map; type what you see.
+- **Normal / Hard / Expert**: read an everyday English article once (about 15 / 40 / 80 words), then type it from memory. Neither the article nor what you typed is shown until the end, when you see your own version with the typos in red.
+
 ## Run
 
 ```sh
@@ -28,6 +33,13 @@ npm run build    # type check + production build
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing.
 
+In an article run:
+
+- One of the letters next to you is the next one in the article. A wrong one still moves you on and leaves a typo. You can't go back over used floor.
+- At a word's end three obstacles stand side by side: Space jumps the ditch, comma slides under the rail, period climbs the wall. The wrong one throws you back and leaves a typo.
+- Jumping a barrier (×2) also writes the letter you land on. Capitals and the space after a comma or period are filled in too.
+- Esc goes back to the article to start over.
+
 ## Layout
 
 | File | What it does |
@@ -36,6 +48,9 @@ npm run build    # type check + production build
 | `src/map.ts` | Map parsing, legal targets, validation (letter uniqueness, BFS reachability, dead ends) |
 | `src/generator.ts` | Seed → 5 × 40 map: obstacles that get denser, then letters |
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
-| `src/game.ts` | Pure game logic: letter → move / miss / fall / jump, lock and jump timing, run stats |
-| `src/input.ts` | Keyboard → A–Z, auto-repeat filtering, no cooldown |
+| `src/articles.ts` | The built-in articles |
+| `src/articleCourse.ts` | Article + seed → floor, letters and word-end obstacles laid as the player goes, and what they wrote |
+| `src/articleScreens.ts` | Difficulty menu and the result text |
+| `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
+| `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
 | `src/render.ts` | DOM renderer; CSS transitions never block input |

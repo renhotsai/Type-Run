@@ -1,4 +1,4 @@
-import { MAP_WIDTH, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
 
 const DIRECTIONS: ReadonlyArray<{ direction: Direction; dx: number; dy: number }> = [
   { direction: "left", dx: -1, dy: 0 },
@@ -54,7 +54,7 @@ export function getTile(map: GameMap, x: number, y: number): FloorTile | undefin
 }
 
 export function isBarrier(tile: FloorTile | undefined): boolean {
-  return tile?.obstacle?.enabled === true && tile.obstacle.action === "jump";
+  return tile?.obstacle?.enabled === true && tile.obstacle.type === "high_barrier";
 }
 
 /** Walkable = the player can stand on it, so not blocked / gap / trap, and not a barrier (jumped over). */
@@ -85,6 +85,21 @@ export function getTargets(map: GameMap, pos: Point): Target[] {
 
 export function isFinish(map: GameMap, pos: Point): boolean {
   return pos.y === map.finish.y;
+}
+
+/** A run over a finished map: get to the last row. */
+export function mapCourse(map: GameMap): Course {
+  return {
+    restart: () => map.start,
+    keys: /^[A-Z]$/,
+    tiles: map.tiles,
+    rows: map.length,
+    isFinishLine: (tile) => tile.y === map.finish.y && isWalkable(tile),
+    targetsFrom: (pos) => getTargets(map, pos),
+    moved: ({ landing }) => isFinish(map, landing),
+    fell: () => {},
+    bumped: () => {},
+  };
 }
 
 export interface ValidationResult {
