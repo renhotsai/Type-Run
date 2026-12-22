@@ -12,19 +12,11 @@ const BLOCK_CHANCE = 0.18;
 const BARRIER_CHANCE = 0.12;
 
 /**
- * Columns for the right key of a row. Either pair puts it within reach exactly
- * once, whichever column the player comes from.
+ * Three keys fill a row, each on one of these groups of columns. The player always
+ * reaches three columns side by side, and any three hold every group exactly once.
  */
-const RIGHT_COLUMNS = [
-  [1, 4],
-  [0, 3],
-] as const;
-
-const STEPS: ReadonlyArray<{ direction: Direction; dx: number }> = [
-  { direction: "left", dx: -1 },
-  { direction: "forward", dx: 0 },
-  { direction: "right", dx: 1 },
-];
+const COLUMN_GROUPS: ReadonlyArray<readonly number[]> = [[2], [1, 4], [0, 3]];
+const REACH = 3;
 
 /** What stands at the end of a word, by the key that gets past it. */
 const WORD_END: Record<string, Obstacle> = {
@@ -49,7 +41,7 @@ export interface Written {
 /**
  * A run that writes an article (issue #8). The whole course is laid before the
  * start, so the player can read ahead. Every key goes one row forward (ahead
- * left, straight, ahead right), which ties each row to one character of the
+ * left, straight, ahead right; at the edge the reach shifts inward), which ties each row to one character of the
  * article whatever way the player takes: a row of letters per letter, and at a
  * word's end a row of obstacles with a row of clear floor to land on.
  */
@@ -107,8 +99,9 @@ export class ArticleCourse implements Course {
 
   targetsFrom(pos: Point): Target[] {
     const targets: Target[] = [];
-    for (const { direction, dx } of STEPS) {
-      const tile = getTile(this.map, pos.x + dx, pos.y + 1);
+    for (const x of reachFrom(pos.x)) {
+      const direction: Direction = x < pos.x ? "left" : x > pos.x ? "right" : "forward";
+      const tile = getTile(this.map, x, pos.y + 1);
       if (!tile || tile.type === "blocked") continue;
       if (tile.type === "trap") {
         targets.push({ direction, tile, landing: getTile(this.map, pos.x, pos.y)! });
@@ -175,17 +168,12 @@ export class ArticleCourse implements Course {
     return row;
   }
 
-  /**
-   * Put the right key and two wrong ones in a row. One wrong key also stands
-   * twice, so seeing a key twice gives nothing away. No key is ever within
-   * reach twice.
-   */
+  /** Put the right key on its columns and two wrong ones on the others. */
   private fillKeys(row: FloorTile[], right: string, wrong: readonly string[], columns: readonly number[]): void {
-    const [low, high] = columns;
-    for (const tile of row) {
-      if (tile.x === low || tile.x === high) tile.letter = right;
-      else tile.letter = tile.x === 2 ? wrong[0] : wrong[1];
-    }
+    for (const x of columns) row[x].letter = right;
+    COLUMN_GROUPS.filter((group) => group !== columns).forEach((group, i) => {
+      for (const x of group) row[x].letter = wrong[i];
+    });
   }
 
   private layLetters(i: number, rng: Rng): void {
@@ -196,11 +184,14 @@ export class ArticleCourse implements Course {
 
     // A ×2 jump lands on the letter it fills in, so that has to be the right one.
     const landings = below.filter(isBarrier).map((t) => t.x);
-    const columns = pick(RIGHT_COLUMNS.filter((c) => landings.every((x) => (c as readonly number[]).includes(x))), rng);
+    const columns = pick(COLUMN_GROUPS.filter((group) => landings.every((x) => group.includes(x))), rng);
 
     // Wrong letters come from the article, so rare ones don't give themselves
-    // away, and never repeat a key just typed, so an extra tap can't move on.
-    const taken = new Set([right, ...[y - 1, y - 2].flatMap((r) => range(0, MAP_WIDTH).map((x) => getTile(this.map, x, r)?.letter))]);
+    // away. They never repeat a key just typed, so an extra tap can't move on,
+    // nor the letter that comes next: a letter seen in two rows running would
+    // then always be the right one.
+    const jumped = range(0, MAP_WIDTH).map((x) => getTile(this.map, x, y - 2)).filter(isBarrier);
+    const taken = new Set([right, this.text.charAt(i + 1).toUpperCase(), ...below.map((t) => t.letter), ...jumped.map((t) => t?.letter)]);
     const wrong: string[] = [];
     for (let n = 0; n < 2; n++) {
       const isFree = (letter: string) => /[A-Z]/.test(letter) && !taken.has(letter);
@@ -212,6 +203,7 @@ export class ArticleCourse implements Course {
     this.fillKeys(row, right, wrong, columns);
 
     const endsWord = this.text[i + 1] in WORD_END;
+    const isDouble = right === this.text.charAt(i - 1).toUpperCase();
     for (const tile of shuffled(row, rng)) {
       const roll = rng();
       const isRight = tile.letter === right;
@@ -221,10 +213,11 @@ export class ArticleCourse implements Course {
         tile.type = "blocked";
         if (this.leavesChoice(row)) tile.letter = "";
         else tile.type = "normal";
-      } else if (roll > 1 - BARRIER_CHANCE && !endsWord && !landings.includes(tile.x)) {
-        // Nothing is filled in for a symbol, so no barrier on a word's last letter.
+      } else if (roll > 1 - BARRIER_CHANCE && !endsWord && !landings.includes(tile.x) && !(isRight && isDouble)) {
+        // Not on a word's last letter, since nothing is filled in for a symbol, nor on
+        // the second of a double letter, where ×2 would make three taps in a row.
         const barriers = [...row.filter(isBarrier), tile].map((t) => t.x);
-        if (!RIGHT_COLUMNS.some((c) => barriers.every((x) => (c as readonly number[]).includes(x)))) continue;
+        if (!COLUMN_GROUPS.some((group) => barriers.every((x) => group.includes(x)))) continue;
         tile.type = "special";
         tile.obstacle = { type: "high_barrier", action: "jump", enabled: true };
       }
@@ -236,7 +229,7 @@ export class ArticleCourse implements Course {
     const row = this.addRow(i);
     const right = this.text[i];
     const wrong = shuffled(WORD_END_KEYS.filter((key) => key !== right), rng);
-    this.fillKeys(row, right, wrong, pick(RIGHT_COLUMNS, rng));
+    this.fillKeys(row, right, wrong, pick(COLUMN_GROUPS, rng));
     for (const tile of row) {
       tile.type = "special";
       tile.obstacle = WORD_END[tile.letter];
@@ -245,8 +238,14 @@ export class ArticleCourse implements Course {
 
   /** From every column there are at least two keys to choose from. */
   private leavesChoice(row: readonly FloorTile[]): boolean {
-    return row.every(({ x }) => row.filter((t) => Math.abs(t.x - x) <= 1 && t.type !== "blocked").length >= 2);
+    return row.every(({ x }) => reachFrom(x).filter((to) => row[to].type !== "blocked").length >= 2);
   }
+}
+
+/** The columns ahead a player can go to: three side by side, also from the edge. */
+function reachFrom(x: number): number[] {
+  const first = Math.min(Math.max(x - 1, 0), MAP_WIDTH - REACH);
+  return range(first, first + REACH);
 }
 
 function pick<T>(items: readonly T[], rng: Rng): T {

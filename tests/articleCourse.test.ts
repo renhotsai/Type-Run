@@ -123,11 +123,29 @@ describe("ArticleCourse", () => {
     }
   });
 
-  it("gives nothing away by how often a key stands in a row", () => {
-    const { course } = start(ARTICLES[4].text, 9);
-    const row = [1, 2, 3, 4, 5].map((y) => course.tiles.filter((t) => t.y === y && t.letter).map((t) => t.letter));
-    const twice = row.map((r) => new Set(r.filter((k, i) => r.indexOf(k) !== i)).size);
-    expect(Math.max(...twice)).toBe(2);
+  it("puts the right key in every column, and straight ahead as often as chance", () => {
+    const straight = { right: 0, all: 0 };
+    const perColumn = [0, 0, 0, 0, 0];
+    for (let seed = 0; seed < 300; seed++) {
+      const s = start(ARTICLES[seed % 4].text, seed);
+      while (!s.game.finished) {
+        const right = s.right();
+        perColumn[right.tile.x]++;
+        straight.all++;
+        if (right.direction === "forward") straight.right++;
+        s.step(right);
+      }
+    }
+    expect(Math.min(...perColumn)).toBeGreaterThan(0);
+    expect(straight.right / straight.all).toBeGreaterThan(0.25);
+    expect(straight.right / straight.all).toBeLessThan(0.45);
+  });
+
+  it("never asks for three taps of one key on a double letter", () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const { course } = start("Book.", seed);
+      expect(course.tiles.filter((t) => t.y === 3 && t.letter === "O" && isBarrier(t))).toEqual([]);
+    }
   });
 
   it("every key goes one row forward: ahead left, straight or ahead right", () => {
@@ -136,7 +154,7 @@ describe("ArticleCourse", () => {
       const { x, y } = s.game.player;
       for (const { tile } of s.game.getTargets()) {
         expect(tile.y).toBe(y + 1);
-        expect(Math.abs(tile.x - x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(tile.x - x)).toBeLessThanOrEqual(x === 0 || x === 4 ? 2 : 1);
       }
       s.step(s.right());
     }
