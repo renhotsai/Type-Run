@@ -295,6 +295,23 @@ body {
   white-space: nowrap;
 }
 .lock-badge[hidden] { display: none; }
+/* Why a wrong obstacle threw the player back. Stays until the next key. */
+.bump-note {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 4;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--miss);
+  color: #14161d;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bump-note:empty { display: none; }
 
 .viewport.instant .track,
 .viewport.instant .player { transition: none; }

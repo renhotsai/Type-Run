@@ -24,6 +24,9 @@ interface DrawnTile {
 /** The key to press, written on the obstacles that have no letter. */
 const KEY_NAMES: Record<string, string> = { " ": "Space", ",": "Comma ,", ".": "Period ." };
 
+/** The same keys inside a sentence. */
+const KEY_WORDS: Record<string, string> = { " ": "space", ",": "comma", ".": "period" };
+
 const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "→" };
 /** For steps that also go a row forward. */
 const ARROW_AHEAD: Record<Direction, string> = { left: "↖", forward: "↑", right: "↗" };
@@ -45,7 +48,9 @@ export class Renderer {
     private viewport: HTMLElement,
     private track: HTMLElement,
     private lockBadge: HTMLElement,
+    private bumpNote: HTMLElement,
   ) {
+    bumpNote.textContent = "";
     track.replaceChildren(); // the previous run's map
     viewport.style.setProperty("--tile", `${TILE}px`);
     viewport.style.setProperty("--jump-window", `${JUMP_WINDOW_MS}ms`);
@@ -163,6 +168,7 @@ export class Renderer {
   }
 
   feedback(result: MoveResult): void {
+    this.bumpNote.textContent = "";
     // Set before anything flushes styles, so player and camera both keep pace with the hop.
     this.viewport.classList.toggle("jumping", result.kind === "move" && result.action !== "none");
     if (result.kind === "miss") {
@@ -178,7 +184,10 @@ export class Renderer {
       this.body.style.setProperty("--dx", `${(result.tile.x - x) * STEP}px`);
       this.body.style.setProperty("--dy", `${(y - result.tile.y) * STEP}px`);
       this.animateBody(result.kind);
-      if (result.kind === "bump") restartAnimation(this.tiles.get(result.tile.id)!.el, "bumped");
+      if (result.kind === "bump") {
+        restartAnimation(this.tiles.get(result.tile.id)!.el, "bumped");
+        this.bumpNote.textContent = `Bonk! No ${KEY_WORDS[result.tile.letter]} here in the text. Try another.`;
+      }
     } else if (result.kind === "jump-fail") {
       restartAnimation(this.tiles.get(result.tile.id)!.el, "jump-fail");
     }

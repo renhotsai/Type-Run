@@ -92,7 +92,7 @@ function startRun(game: Game, seed: number, writing: Run["writing"], playable: b
   finishEl.hidden = true;
   $("guide-note").hidden = !writing;
   show("run");
-  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, writing, playable };
+  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock"), $("bump-note")), seed, writing, playable };
   updateHud(run);
 }
 
