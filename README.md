@@ -13,7 +13,7 @@ The `main` branch deploys to Vercel automatically on every merge, and each pull 
 ## Difficulties
 
 - **Easy**: no article. Every run is a random map; type what you see.
-- **Normal / Hard / Expert**: read an everyday English article once (about 15 / 40 / 80 words), then type it from memory. Neither the article nor what you typed is shown until the end, when you see your own version with the typos in red.
+- **Normal / Hard / Expert**: type an everyday English article (about 15 / 40 / 80 words), which stays next to the track. What you typed is shown at the end, with the typos in red.
 
 ## Run
 

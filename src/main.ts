@@ -82,7 +82,7 @@ function openReading(article: Article): void {
 function startArticle(article: Article): void {
   const seed = randomSeed();
   const course = new ArticleCourse(article.text, seed);
-  $("help").textContent = "Type the text from memory. Every key moves you one row ahead: left, straight or right. Esc to peek at the text and start over.";
+  $("help").textContent = "Type the text. Every key moves you one row ahead: left, straight or right. Esc to start over.";
   startRun(new Game(course), seed, { article, course }, true);
 }
 
@@ -91,6 +91,9 @@ function startRun(game: Game, seed: number, writing: Run["writing"], playable: b
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
   $("guide-note").hidden = !writing;
+  $("run-text").hidden = !writing;
+  $("run-text-title").textContent = writing?.article.title ?? "";
+  $("run-text-body").textContent = writing?.article.text ?? "";
   show("run");
   run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, writing, playable };
   updateHud(run);

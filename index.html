@@ -12,7 +12,7 @@
         <h2 id="reading-title"></h2>
         <p class="article-text" id="reading-text"></p>
         <p class="source" id="reading-source"></p>
-        <p>Burn this into your brain. Once you run, it's gone!</p>
+        <p>Here's your text. It sticks around while you run, so no excuses!</p>
         <div class="actions">
           <button type="button" class="primary" id="reading-start">Got it, let's run!</button>
           <button type="button" class="secondary" id="reading-menu">Different text</button>
@@ -30,6 +30,10 @@
           </dl>
         </header>
         <div class="board">
+          <aside class="run-text" id="run-text" aria-labelledby="run-text-title" hidden>
+            <h2 id="run-text-title"></h2>
+            <p id="run-text-body"></p>
+          </aside>
           <section class="viewport" id="viewport" aria-label="Map">
             <div class="track" id="track"></div>
             <p class="lock-badge" id="lock" hidden></p>

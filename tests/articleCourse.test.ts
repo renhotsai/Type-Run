@@ -61,7 +61,7 @@ describe("articles", () => {
 });
 
 describe("ArticleCourse", () => {
-  it("typing the article from memory writes exactly the article", () => {
+  it("typing the article without typos writes exactly the article", () => {
     for (const { text } of ARTICLES) {
       const s = start(text);
       while (!s.game.finished) expect(s.step(s.right()).kind).toBe("move");

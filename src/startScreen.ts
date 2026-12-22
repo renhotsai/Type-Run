@@ -12,9 +12,9 @@ interface Choice {
 }
 
 const LEVELS: Record<ArticleLevel, { key: string; name: string; note: string; scenery: readonly Scenery[] }> = {
-  normal: { key: "N", name: "Normal", note: "Memorize ~15 words", scenery: ["floor", "ditch"] },
-  hard: { key: "H", name: "Hard", note: "Memorize ~40 words", scenery: ["ditch", "rail"] },
-  expert: { key: "X", name: "Expert", note: "Memorize ~80 words. Yikes.", scenery: ["rail", "wall"] },
+  normal: { key: "N", name: "Normal", note: "Type ~15 words", scenery: ["floor", "ditch"] },
+  hard: { key: "H", name: "Hard", note: "Type ~40 words", scenery: ["ditch", "rail"] },
+  expert: { key: "X", name: "Expert", note: "Type ~80 words. Yikes.", scenery: ["rail", "wall"] },
 };
 
 /** Time for the runner to reach the picked letter before the screen changes. */
