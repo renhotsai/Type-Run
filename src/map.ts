@@ -99,18 +99,37 @@ export function isFinish(map: GameMap, pos: Point): boolean {
   return pos.y === map.finish.y;
 }
 
+/** Rows around the player that are drawn; a long map has hundreds. */
+const DRAWN_BEHIND = 8; // the camera stops at the end while the player walks on
+const DRAWN_AHEAD = 12;
+
+/** The tiles to draw for a player on row y. */
+export function tilesAround(map: GameMap, y: number): readonly FloorTile[] {
+  return map.tiles.slice(Math.max(0, y - DRAWN_BEHIND) * map.width, (y + DRAWN_AHEAD + 1) * map.width);
+}
+
 /** A run over a finished map: get to the last row. */
 export function mapCourse(map: GameMap): Course {
+  let row = map.start.y;
   return {
-    restart: () => map.start,
+    restart: () => {
+      row = map.start.y;
+      return map.start;
+    },
     keys: /^[A-Z ,.]$/,
-    tiles: map.tiles,
+    get tiles() {
+      return tilesAround(map, row);
+    },
     rows: map.length,
+    typos: 0, // a wrong key never gets past anything here
     isFinishLine: (tile) => tile.y === map.finish.y && isWalkable(tile),
     targetsFrom: (pos) => getTargets(map, pos),
     jumpWindowMs: 500,
     jumpKey: () => null,
-    moved: ({ landing }) => isFinish(map, landing),
+    moved: ({ landing }) => {
+      row = landing.y;
+      return isFinish(map, landing);
+    },
     fell: () => {},
   };
 }

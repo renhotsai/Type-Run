@@ -15,7 +15,7 @@ describe("Game", () => {
     expect([g.player.x, g.player.y]).toEqual([2, 1]);
     expect(g.handleLetter("G")).toMatchObject({ kind: "move", direction: "left" });
     expect(g.handleLetter("H")).toMatchObject({ kind: "move", direction: "right" });
-    expect(g.player.combo).toBe(3);
+    expect(g.player.combo).toBe(1); // only steps forward count
   });
 
   it("ignores other keys and counts wrong letters and symbols as misses without moving", () => {

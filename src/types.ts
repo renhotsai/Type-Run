@@ -53,6 +53,7 @@ export interface PlayerState {
   x: number;
   y: number;
   score: number;
+  /** Steps forward since the last mistake or fall. */
   combo: number;
   bestCombo: number;
 }
@@ -77,6 +78,8 @@ export interface Course {
   readonly tiles: readonly FloorTile[];
   /** Rows in the whole course, more than `tiles` holds when only a part is drawn. */
   readonly rows: number;
+  /** Wrong keys that still let the player through. */
+  readonly typos: number;
   isFinishLine(tile: FloorTile): boolean;
   /** Legal next steps from the player's position, each with its own key. */
   targetsFrom(pos: Point): Target[];

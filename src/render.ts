@@ -223,7 +223,7 @@ export class Renderer {
   }
 }
 
-function restartAnimation(el: HTMLElement, cls: string): void {
+export function restartAnimation(el: HTMLElement, cls: string): void {
   el.classList.remove(cls);
   void el.offsetWidth;
   el.classList.add(cls);

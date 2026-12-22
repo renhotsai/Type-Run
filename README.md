@@ -12,8 +12,16 @@ The `main` branch deploys to Vercel automatically on every merge, and each pull 
 
 ## Difficulties
 
-- **Easy**: no article. Every run is a random map; type what you see.
-- **Normal / Hard / Expert**: type an everyday English article (about 15 / 40 / 80 words), which stays next to the track. What you typed is shown at the end, with the typos in red.
+- **Easy**: no article. Every run is a random map; type what you see. Two modes:
+  - **Race**: get to the finish as fast as you can.
+  - **Score**: 60 seconds on a map that never ends.
+- **Normal / Hard / Expert**: type an everyday English article (about 15 / 40 / 80 words), which stays next to the track. What you typed is shown at the end, with the typos in red. Always a Race.
+
+## Scoring
+
+- **Race**: your time, plus 1 second for every mistake: a typo, a key that is on no tile in reach, or a failed jump.
+- **Score**: 10 points for every row forward, times the combo multiplier: ×1.2 from 5 steps forward in a row, ×1.5 from 10, ×1.8 from 20, ×2 from 30. A mistake costs 10 points and the combo. Steps to the side earn nothing and keep the combo.
+- Falling into a hole ends the combo and locks the keyboard for 3 seconds. It adds no penalty on top.
 
 ## Run
 
@@ -33,7 +41,7 @@ npm run build    # type check + production build
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
 - Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
-- Esc starts a new map at any time, Enter starts one after finishing.
+- Esc starts a new map at any time, Enter starts one after finishing. Both stay in the same mode.
 
 In an article run:
 
@@ -49,12 +57,13 @@ In an article run:
 | --- | --- |
 | `src/types.ts` | Data model from design doc §9 (tiles, obstacles, map, player) |
 | `src/map.ts` | Map parsing, legal targets, validation (letter uniqueness, BFS reachability, dead ends) |
-| `src/generator.ts` | Seed → map: 40 rows of obstacles that get denser, then letters, then six crossings with room to land |
+| `src/generator.ts` | Seed → map: 40 rows of obstacles that get denser, then letters, then six crossings with room to land. Also the endless map of a Score run |
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/articles.ts` | The built-in articles |
 | `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |
-| `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the articles |
+| `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the modes of Easy or the articles |
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
+| `src/scoring.ts` | Points, combo multiplier, and what a mistake costs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
 | `src/render.ts` | DOM renderer; CSS transitions never block input |

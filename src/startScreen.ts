@@ -17,13 +17,15 @@ const LEVELS: Record<ArticleLevel, { key: string; name: string; note: string; sc
   expert: { key: "X", name: "Expert", note: "Type ~80 words. Yikes.", scenery: ["rail", "wall"] },
 };
 
+export type EasyMode = "race" | "score";
+
 /** Time for the runner to reach the picked letter before the screen changes. */
 const RUN_UP_MS = 320;
 
 /**
  * The menu is played like the game: every choice is a lane with a letter, and
  * typing the letter (or clicking it) sends the runner there. First the
- * difficulties, then the articles of the chosen one.
+ * difficulties, then the modes of Easy or the articles of the others.
  */
 export class StartScreen {
   private choices: Choice[] = [];
@@ -35,7 +37,7 @@ export class StartScreen {
 
   constructor(
     private root: HTMLElement,
-    private onEasy: () => void,
+    private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
   ) {}
 
@@ -45,9 +47,17 @@ export class StartScreen {
       pick: () => this.showArticles(level),
     }));
     this.show("Hit a letter. Pick a lane. Run!", [
-      { key: "E", name: "Easy", note: "Type what you see", scenery: ["floor", "hole"], pick: this.onEasy },
+      { key: "E", name: "Easy", note: "Type what you see", scenery: ["floor", "hole"], pick: () => this.showEasyModes() },
       ...levels,
     ]);
+  }
+
+  private showEasyModes(): void {
+    this.show("Easy: race the clock or chase the points?", [
+      { key: "R", name: "Race", note: "Reach the finish, fast", scenery: ["floor", "ditch"], pick: () => this.onEasy("race") },
+      { key: "S", name: "Score", note: "60 seconds. Grab points!", scenery: ["hole", "wall"], pick: () => this.onEasy("score") },
+    ]);
+    this.addBack();
   }
 
   showArticles(level: ArticleLevel): void {
@@ -62,6 +72,10 @@ export class StartScreen {
         pick: () => this.onArticle(article),
       })),
     );
+    this.addBack();
+  }
+
+  private addBack(): void {
     const back = element("button", "secondary menu-back", "Change level (Esc)");
     back.type = "button";
     back.addEventListener("click", () => this.showLevels());
