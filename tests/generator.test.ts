@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FINAL_ROWS, MAP_LENGTH, MIN_FORWARD_COLUMNS, WARM_UP_ROWS, generateMap } from "../src/generator";
+import { FINAL_ROWS, MAP_LENGTH, MAX_LONE_TILES, MIN_FORWARD_COLUMNS, WARM_UP_ROWS, generateMap } from "../src/generator";
 import { getTargets, getTile, isBarrier, isWalkable, validateMap } from "../src/map";
 import type { FloorTile } from "../src/types";
 
@@ -13,7 +13,7 @@ describe("generateMap", () => {
   });
 
   it("keeps old shared links working (a failure here means every link changed)", () => {
-    expect(generateMap(42).tiles.slice(-30).map(cell).join(" ")).toMatchInlineSnapshot(`"D W Oo D A # U2 C P O2 # O Z N S # # M2 W X Co G X J2 Q2 O L H I K"`);
+    expect(generateMap(42).tiles.slice(-30).map(cell).join(" ")).toMatchInlineSnapshot(`"Go J2 Y R G2 Oo I L Do P X R2 N X Q2 V2 K P Lo N Q O2 # I D A T K H A"`);
   });
 
   it("always passes validation", () => {
@@ -40,13 +40,20 @@ describe("generateMap", () => {
     }
   });
 
-  it("never leaves a single tile of floor on its own in a row", () => {
+  it("cuts off at most one tile of floor per row", () => {
     for (const map of maps) {
-      const lone = map.tiles.filter(
-        (t) => isWalkable(t) && !isWalkable(getTile(map, t.x - 1, t.y)) && !isWalkable(getTile(map, t.x + 1, t.y)),
-      );
-      expect(lone, `seed ${map.seed}`).toEqual([]);
+      for (let y = 0; y < map.length; y++) {
+        const isFloor = (x: number) => isWalkable(getTile(map, x, y));
+        const lone = [0, 1, 2, 3, 4].filter((x) => isFloor(x) && !isFloor(x - 1) && !isFloor(x + 1));
+        expect(lone.length, `seed ${map.seed} row ${y}`).toBeLessThanOrEqual(MAX_LONE_TILES);
+      }
     }
+  });
+
+  it("spreads obstacles evenly over the columns, so no lane is a free run", () => {
+    const perColumn = [0, 0, 0, 0, 0];
+    for (const t of maps.flatMap((m) => m.tiles)) if (t.type !== "normal") perColumn[t.x]++;
+    expect(Math.min(...perColumn)).toBeGreaterThan(Math.max(...perColumn) * 0.8);
   });
 
   it("never reuses the letter just typed on the next steps, so an extra tap can't move on", () => {

@@ -7,11 +7,13 @@ export const WARM_UP_ROWS = 10;
 export const FINAL_ROWS = 10;
 /** Every row keeps at least this many columns the player can move forward in. */
 export const MIN_FORWARD_COLUMNS = 3;
+/** At most this many floor tiles in a row are cut off on both sides. */
+export const MAX_LONE_TILES = 1;
 
 /** Chance for a tile to hold an obstacle. The middle rows climb from MIDDLE[0] to MIDDLE[1]. */
-const WARM_UP_DENSITY = 0.15;
-const MIDDLE_DENSITY = [0.35, 0.65] as const;
-const FINAL_DENSITY = 0.9;
+const WARM_UP_DENSITY = 0.13;
+const MIDDLE_DENSITY = [0.25, 0.45] as const;
+const FINAL_DENSITY = 0.6;
 
 type Rng = () => number;
 type ObstacleKind = "blocked" | "trap" | "barrier";
@@ -88,15 +90,16 @@ function tryPlace(map: GameMap, x: number, y: number, kind: ObstacleKind): boole
   } else {
     tile.type = kind;
   }
-  if (canLeaveRow(map, y - 1) && !isLoneTile(map, x - 1, y) && !isLoneTile(map, x + 1, y)) return true;
+  if (canLeaveRow(map, y - 1) && loneTiles(map, y) <= MAX_LONE_TILES) return true;
   tile.type = "normal";
   delete tile.obstacle;
   return false;
 }
 
-/** Floor with no floor beside it: the player there could only go forward. */
-function isLoneTile(map: GameMap, x: number, y: number): boolean {
-  return isWalkable(getTile(map, x, y)) && !isWalkable(getTile(map, x - 1, y)) && !isWalkable(getTile(map, x + 1, y));
+/** How many floor tiles in a row have no floor beside them, so the player there can only go forward. */
+function loneTiles(map: GameMap, y: number): number {
+  const isFloor = (x: number) => isWalkable(getTile(map, x, y));
+  return range(0, map.width).filter((x) => isFloor(x) && !isFloor(x - 1) && !isFloor(x + 1)).length;
 }
 
 /** Enough columns lead forward, and no stretch of floor is a dead end. */
