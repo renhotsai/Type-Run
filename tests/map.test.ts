@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTargets, isWalkable, parseMap, validateMap } from "../src/map";
+import { getTargets, getTile, isWalkable, parseMap, validateMap } from "../src/map";
 import { createObstacleMap } from "../src/maps/obstacleMap";
 
 describe("obstacle map", () => {
@@ -19,9 +19,15 @@ describe("obstacle map", () => {
       expect(rows.length).toBeGreaterThanOrEqual(5);
       expect(Math.max(...rows)).toBeGreaterThanOrEqual(30);
     }
-    expect(Math.min(...blocked)).toBeLessThan(10);
-    expect(Math.min(...traps)).toBeGreaterThanOrEqual(10);
-    expect(Math.min(...barriers)).toBeGreaterThanOrEqual(20);
+    expect(Math.min(...blocked)).toBeLessThan(Math.min(...traps));
+    expect(Math.min(...traps)).toBeLessThan(Math.min(...barriers));
+  });
+
+  it("always leaves at least three columns to move forward in", () => {
+    for (let y = 0; y < map.length - 1; y++) {
+      const open = map.tiles.filter((t) => t.y === y && isWalkable(t) && isWalkable(getTile(map, t.x, y + 1)));
+      expect(open.length, `row ${y}`).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("never reuses a tile's letter on its next steps, so an extra tap can't move on", () => {
