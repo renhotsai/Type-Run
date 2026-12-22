@@ -436,6 +436,9 @@ body {
 .board-list li { display: flex; gap: 10px; padding: 3px 10px; border-radius: 6px; font-size: 15px; }
 /* The podium: first place the biggest, then down to the size of the rest. */
 .board-list li:nth-child(-n + 3) { align-items: baseline; font-weight: 700; }
+/* At these sizes a long name needs a second line. */
+.board-list li:nth-child(-n + 3) .board-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.board-list li .board-result { white-space: nowrap; }
 .board-list li:nth-child(1) { font-size: 28px; }
 .board-list li:nth-child(2) { font-size: 22px; }
 .board-list li:nth-child(3) { font-size: 18px; }
