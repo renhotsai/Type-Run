@@ -10,6 +10,14 @@ Design doc: TYPE RUN Game Design v0.8. Every run is a new map generated from a s
 
 The `main` branch deploys to Vercel automatically on every merge, and each pull request gets its own preview URL. Vercel runs the unit tests before every build, so a failing test blocks the deploy.
 
+## How it is drawn
+
+The game rules (`src/game.ts` and the courses) know nothing about the picture. `src/render.ts` shows them in 3D with three.js, from behind the runner:
+
+- `src/stage.ts`: city, light and camera, made once and shared by all runs.
+- `src/motion.ts`: turns the steps of the game into one flowing run. The runner is drawn on the way to where the game already is, so animations never hold up typing.
+- `src/runner.ts`: the runner's body and poses. `src/shapes.ts` and `src/labels.ts`: obstacles and letters.
+
 ## Difficulties
 
 - **Easy**: no article. Every run is a random map; type what you see. Two modes:
@@ -82,4 +90,4 @@ In an article run:
 | `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |
 | `api/`, `server/vercel.ts` | Vercel Functions around it. Files they load import each other with `.js`, as Node needs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
-| `src/render.ts` | DOM renderer; CSS transitions never block input |
+| `src/render.ts` | 3D renderer; it only reads the game state and never blocks input |

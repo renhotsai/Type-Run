@@ -1,0 +1,206 @@
+import {
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Fog,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  SRGBColorSpace,
+  Scene,
+  WebGLRenderer,
+  type BufferGeometry,
+} from "three";
+import { mulberry32 } from "./generator";
+import { Labels } from "./labels";
+import { Runner } from "./runner";
+import { COLORS, box, build, cone, post, softBox, type Part } from "./shapes";
+
+/** Depth of a tile, a bit more than its width so the runner never covers the letter ahead. */
+export const ROW = 1.32;
+
+const BLOCK_LENGTH = 26;
+const BLOCKS = 4;
+const HAZE = "#f3d3b4";
+
+const FOV = 56;
+/** Wide enough for the five lanes and the edges of the roof. */
+const MIN_ASPECT = 1.05;
+
+/**
+ * The city, the light and the camera. There is one for the whole visit, since
+ * browsers allow few WebGL contexts; each run puts its own course on it.
+ */
+export class Stage {
+  readonly scene = new Scene();
+  readonly runner = new Runner();
+  readonly labels: Labels;
+  /** Shared by everything with colors in its geometry. */
+  readonly painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  readonly canvas: HTMLCanvasElement;
+  private gl: WebGLRenderer;
+  private camera = new PerspectiveCamera(FOV, 1, 0.1, 90);
+  private sun = new DirectionalLight("#ffe2b0", 3.2);
+  private city: Mesh[];
+  private eye = { x: 0, z: 0 };
+  private rush = 0;
+  private sharpness = 2;
+  /** Seconds per frame, averaged. */
+  private pace = 1 / 60;
+  private calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+  /** Throws when the browser has no WebGL. */
+  constructor(private host: HTMLElement) {
+    this.gl = new WebGLRenderer({ antialias: true });
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = PCFShadowMap;
+    this.canvas = this.gl.domElement;
+    this.labels = new Labels(Math.min(8, this.gl.capabilities.getMaxAnisotropy()));
+
+    this.scene.background = sky();
+    this.scene.fog = new Fog(HAZE, 15, 48);
+    this.scene.add(new HemisphereLight("#dcecff", "#b98f86", 2.1), this.sun, this.sun.target, this.runner.root);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 15, bottom: -13, far: 45 });
+    this.sun.shadow.normalBias = 0.03;
+    this.runner.root.scale.setScalar(0.78);
+
+    const rng = mulberry32(6);
+    const blocks = Array.from({ length: BLOCKS }, () => cityBlock(rng));
+    this.city = blocks.map((geometry) => {
+      const mesh = new Mesh(geometry, this.painted);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.scene.add(mesh);
+      return mesh;
+    });
+
+    host.prepend(this.canvas);
+    new ResizeObserver(() => this.resize()).observe(host);
+    this.resize();
+  }
+
+  /**
+   * Fewer pixels when the computer can't keep up: a sharp picture is worth less
+   * than one that follows the typing.
+   */
+  private watchPace(dt: number): void {
+    if (dt > 0.1) return; // the tab was away
+    this.pace += (dt - this.pace) * 0.04;
+    if (this.pace < 1 / 42 || this.sharpness <= 1) return;
+    this.sharpness = Math.max(1, this.sharpness - 0.5);
+    this.pace = 1 / 60;
+    this.resize();
+  }
+
+  private resize(): void {
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (!width || !height) return;
+    this.gl.setPixelRatio(Math.min(devicePixelRatio, this.sharpness));
+    this.gl.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.aim();
+  }
+
+  /** Put the camera behind a runner who hasn't started yet. */
+  cut(x: number, z: number): void {
+    this.eye = { x: x * 0.4, z };
+    this.rush = 0;
+  }
+
+  follow(x: number, z: number, speed: number, dt: number): void {
+    // Exactly along with the runner going forward, softer to the side.
+    this.eye.z = z;
+    this.eye.x += (x * 0.4 - this.eye.x) * (1 - Math.exp(-7 * dt));
+    this.rush += (Math.min(1, speed / 14) - this.rush) * (1 - Math.exp(-4 * dt));
+  }
+
+  render(dt: number): void {
+    this.watchPace(dt);
+    this.aim();
+    const { x, z } = this.eye;
+    this.camera.position.set(x, 4.9, z + 4.3);
+    this.camera.lookAt(x, 0, z - 3.9);
+    // Whole steps, or the edges of all shadows would crawl.
+    const step = Math.round(z);
+    this.sun.position.set(-9, 13, step + 3);
+    this.sun.target.position.set(0, 0, step - 6);
+    // Blocks that are behind move to the front.
+    const first = Math.floor((-z - 8) / BLOCK_LENGTH);
+    this.city.forEach((block, i) => {
+      const n = first + ((((i - first) % BLOCKS) + BLOCKS) % BLOCKS);
+      block.position.z = -n * BLOCK_LENGTH;
+    });
+    this.gl.render(this.scene, this.camera);
+  }
+
+  /** The view opens up a little at speed, and enough to fit the roof in a narrow window. */
+  private aim(): void {
+    const { aspect } = this.camera;
+    const narrow = Math.max(1, MIN_ASPECT / aspect);
+    const wide = Math.tan(((FOV + (this.calm.matches ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
+    this.camera.fov = (Math.atan(wide) * 360) / Math.PI;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** A group for the course of one run, in place of the last one's. */
+  course(): Group {
+    this.scene.getObjectByName("course")?.removeFromParent();
+    const group = new Group();
+    group.name = "course";
+    this.scene.add(group);
+    return group;
+  }
+}
+
+function sky(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  const fill = ctx.createLinearGradient(0, 0, 0, 256);
+  fill.addColorStop(0, "#ffe1b8");
+  fill.addColorStop(0.25, HAZE);
+  fill.addColorStop(1, `#${new Color(HAZE).lerp(new Color("#c08a80"), 0.5).getHexString()}`);
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 0, 2, 256);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** A stretch of houses on both sides, from z = 0 to -BLOCK_LENGTH. */
+function cityBlock(rng: () => number): BufferGeometry {
+  const parts: Part[] = [];
+  const HOUSES = 5;
+  const depth = BLOCK_LENGTH / HOUSES;
+  const pick = <T,>(items: readonly T[]) => items[Math.floor(rng() * items.length)];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < HOUSES; i++) {
+      const z = -(i + 0.5) * depth;
+      // Low next to the course, so the view stays open, and high behind.
+      for (const [distance, low, high] of [[5.3, -4, -1.4], [9.9, 0, 5], [14.6, 3, 11]] as const) {
+        const top = low + rng() * (high - low);
+        const x = side * distance;
+        parts.push(box(4, top + 16, depth - 0.5, pick(COLORS.walls), x, (top - 16) / 2, z));
+        const lit = rng();
+        for (let floor = 0; floor < 5; floor++) {
+          for (const dz of [-1.5, 0, 1.5]) {
+            parts.push(box(0.06, 0.62, 0.6, rng() < 0.2 + lit * 0.4 ? "#ffe9a8" : "#4b5a80", x - side * 2, top - 0.9 - floor * 1.2, z + dz));
+          }
+        }
+        const extra = rng();
+        const ex = x + rng() - 0.5;
+        const ez = z + rng() * 2 - 1;
+        if (extra < 0.45) parts.push(softBox(1, 0.7, 1, "#efe8dd", ex, top + 0.35, ez));
+        else if (extra < 0.7) {
+          parts.push(post(0.6, 1.1, "#a5664a", ex, top + 0.85, ez), cone(0.74, 0.5, "#7a4a38", ex, top + 1.65, ez));
+        }
+      }
+    }
+  }
+  return build(parts);
+}
