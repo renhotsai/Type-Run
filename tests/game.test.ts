@@ -48,7 +48,7 @@ describe("obstacles", () => {
   // From H: left G is a hole, forward M is a barrier, right I is a normal tile.
   const setup = () => {
     const clock = { t: 0 };
-    const g = new Game(parseMap(["VWX2YZ", "KLM2NO", "FGoHIJ"], { x: 2, y: 0 }), () => clock.t);
+    const g = new Game(parseMap(["ABCDE", "VWX2YZ", "KLPNO", "PQM2RS", "FGoHIJ"], { x: 2, y: 0 }), () => clock.t);
     return { g, clock, pos: () => [g.player.x, g.player.y] };
   };
 
@@ -77,14 +77,14 @@ describe("obstacles", () => {
     expect(g.stats).toMatchObject({ falls: 0, jumpFails: 0 });
   });
 
-  it("high barrier: the second tap within the window jumps, as one move", () => {
+  it("high barrier: the second tap within the window jumps, landing past the barrier as one move", () => {
     const { g, clock, pos } = setup();
     expect(g.handleLetter("M").kind).toBe("jump-start");
     expect(pos()).toEqual([2, 0]);
     clock.t = JUMP_WINDOW_MS;
     expect(g.update()).toBeNull();
     expect(g.handleLetter("M")).toMatchObject({ kind: "move", jumped: true, direction: "forward" });
-    expect(pos()).toEqual([2, 1]);
+    expect(pos()).toEqual([2, 2]);
     expect(g.stats).toMatchObject({ moves: 1, jumpFails: 0 });
   });
 

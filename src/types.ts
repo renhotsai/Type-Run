@@ -58,5 +58,8 @@ export type Direction = "left" | "forward" | "right";
 
 export interface Target {
   direction: Direction;
+  /** The tile whose letter is typed. */
   tile: FloorTile;
+  /** Where the player ends up: past a barrier, back where they were for a trap hole. */
+  landing: FloorTile;
 }

@@ -118,6 +118,8 @@ export class Renderer {
   }
 
   feedback(result: MoveResult): void {
+    // Set before anything flushes styles, so the slide past the barrier keeps pace with the hop.
+    this.player.classList.toggle("jumping", result.kind === "move" && result.jumped);
     if (result.kind === "miss") {
       restartAnimation(this.viewport, "miss");
     } else if (result.kind === "move") {

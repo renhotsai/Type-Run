@@ -1,4 +1,4 @@
-import { getTile, isWalkable } from "./map";
+import { getTile, isBarrier, isWalkable } from "./map";
 import { MAP_WIDTH, type FloorTile, type GameMap } from "./types";
 
 export const MAP_LENGTH = 40;
@@ -9,9 +9,9 @@ export const FINAL_ROWS = 10;
 export const MIN_FORWARD_COLUMNS = 3;
 
 /** Chance for a tile to hold an obstacle. The middle rows climb from MIDDLE[0] to MIDDLE[1]. */
-const WARM_UP_DENSITY = 0.12;
-const MIDDLE_DENSITY = [0.2, 0.38] as const;
-const FINAL_DENSITY = 0.5;
+const WARM_UP_DENSITY = 0.15;
+const MIDDLE_DENSITY = [0.35, 0.65] as const;
+const FINAL_DENSITY = 0.9;
 
 type Rng = () => number;
 type ObstacleKind = "blocked" | "trap" | "barrier";
@@ -50,11 +50,19 @@ function placeObstacles(map: GameMap, rng: Rng): void {
   // One of each kind in the warm-up, so every map shows all three early.
   const warmUpRows = shuffled(range(1, WARM_UP_ROWS), rng);
   const introducedAt = new Map(shuffled(KINDS, rng).map((kind, i) => [warmUpRows[i], kind]));
+  const waiting: ObstacleKind[] = []; // introductions that didn't fit yet
 
   for (let y = 1; y < map.length - 1; y++) {
     const columns = shuffled(range(0, map.width), rng);
     const introduced = introducedAt.get(y);
-    if (introduced) columns.splice(0, columns.findIndex((x) => tryPlace(map, x, y, introduced)) + 1);
+    if (introduced) waiting.push(introduced);
+    if (waiting.length) {
+      const i = columns.findIndex((x) => tryPlace(map, x, y, waiting[0]));
+      if (i >= 0) {
+        columns.splice(i, 1);
+        waiting.shift();
+      }
+    }
     for (const x of columns) {
       if (rng() < density(y)) shuffled(KINDS, rng).some((kind) => tryPlace(map, x, y, kind));
     }
@@ -71,37 +79,48 @@ function density(y: number): number {
 
 function tryPlace(map: GameMap, x: number, y: number, kind: ObstacleKind): boolean {
   const tile = getTile(map, x, y)!;
+  const before = getTile(map, x, y - 1);
+  if (isBarrier(before)) return false; // the jump lands here
   if (kind === "barrier") {
+    if (!isWalkable(before)) return false; // nowhere to jump from
     tile.type = "special";
     tile.obstacle = { type: "high_barrier", action: "jump", enabled: true };
-    return true;
+  } else {
+    tile.type = kind;
   }
-  tile.type = kind;
-  if (canLeaveRow(map, y - 1)) return true;
+  if (canLeaveRow(map, y - 1) && !isLoneTile(map, x - 1, y) && !isLoneTile(map, x + 1, y)) return true;
   tile.type = "normal";
+  delete tile.obstacle;
   return false;
 }
 
-/** Enough columns lead forward, and no stretch of the row is a dead end. */
+/** Floor with no floor beside it: the player there could only go forward. */
+function isLoneTile(map: GameMap, x: number, y: number): boolean {
+  return isWalkable(getTile(map, x, y)) && !isWalkable(getTile(map, x - 1, y)) && !isWalkable(getTile(map, x + 1, y));
+}
+
+/** Enough columns lead forward, and no stretch of floor is a dead end. */
 function canLeaveRow(map: GameMap, y: number): boolean {
   let forwardColumns = 0;
   let stretchIsDeadEnd = false;
   for (let x = 0; x <= map.width; x++) {
-    if (!isWalkable(getTile(map, x, y))) {
-      if (stretchIsDeadEnd) return false;
-      continue;
-    }
-    const startsStretch = !isWalkable(getTile(map, x - 1, y));
-    const leadsForward = isWalkable(getTile(map, x, y + 1));
+    const tile = getTile(map, x, y);
+    const next = getTile(map, x, y + 1);
+    const leadsForward = (isWalkable(tile) || isBarrier(tile)) && (isWalkable(next) || isBarrier(next));
     if (leadsForward) forwardColumns++;
-    stretchIsDeadEnd = !leadsForward && (startsStretch || stretchIsDeadEnd);
+    if (isWalkable(tile)) {
+      const startsStretch = !isWalkable(getTile(map, x - 1, y));
+      stretchIsDeadEnd = !leadsForward && (startsStretch || stretchIsDeadEnd);
+    } else if (stretchIsDeadEnd) {
+      return false;
+    }
   }
   return forwardColumns >= MIN_FORWARD_COLUMNS;
 }
 
 /**
  * Random A–Z. A tile never shares its letter with one that can be a target at the
- * same time, nor with one the player could step onto it from, so an extra tap of
+ * same time, nor with the letter typed to get next to it, so an extra tap of
  * the last letter can't move on.
  */
 function fillLetters(map: GameMap, rng: Rng): void {
@@ -114,6 +133,7 @@ function fillLetters(map: GameMap, rng: Rng): void {
       getTile(map, x - 1, y - 1),
       getTile(map, x, y - 1),
       getTile(map, x + 1, y - 1),
+      getTile(map, x, y - 2), // a barrier here lands the player right before this tile
     ].map((t) => t?.letter);
     const free = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((letter) => !taken.includes(letter));
     tile.letter = free[Math.floor(rng() * free.length)];
