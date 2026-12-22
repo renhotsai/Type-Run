@@ -56,6 +56,7 @@ body {
   position: absolute;
   inset: 0 0 auto 0;
   transition: transform 140ms ease-out;
+  will-change: transform; /* keeps its own layer, so no repaint when a move starts and ends */
 }
 
 .tile, .player {
@@ -73,7 +74,7 @@ body {
   background: var(--tile-bg);
   color: var(--tile-fg);
   font: 700 30px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  transition: background 80ms, color 80ms;
+  transition: background 140ms, color 140ms;
 }
 .tile.gap { background: transparent; }
 .tile.blocked {
@@ -83,7 +84,6 @@ body {
 .tile.target {
   background: var(--target-bg);
   color: var(--target-fg);
-  box-shadow: 0 0 18px rgb(245 197 66 / 0.45);
 }
 .tile.current { color: transparent; }
 .tile.current.filled { color: var(--current); }
@@ -192,7 +192,7 @@ body {
 .tile.ditch .dir, .tile.low_barrier .dir, .tile.wall .dir { display: none; }
 .tile.ditch.target, .tile.low_barrier.target, .tile.wall.target {
   background: var(--tile-bg);
-  box-shadow: 0 0 0 3px var(--target-bg), 0 0 18px rgb(245 197 66 / 0.35);
+  box-shadow: 0 0 0 3px var(--target-bg);
 }
 /* Ditch: the floor is missing from side to side. */
 .tile.ditch::before {
@@ -238,8 +238,10 @@ body {
   box-shadow: 0 5px 0 #7a3f30;
 }
 
+/* As long as the camera's move, so the player stays steady on screen. */
 .player {
-  transition: transform 110ms ease-out;
+  transition: transform 140ms ease-out;
+  will-change: transform;
   pointer-events: none;
   z-index: 3;
 }

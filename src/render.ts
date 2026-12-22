@@ -157,8 +157,11 @@ export class Renderer {
   /** Dim the board and count down while the keyboard is locked. Called every frame. */
   syncLock(): void {
     const ms = this.game.lockRemainingMs;
-    this.viewport.classList.toggle("locked", ms > 0);
-    this.lockBadge.hidden = ms <= 0;
+    // Only on a change: rewriting `hidden` makes the browser restyle the page every frame.
+    if (this.lockBadge.hidden !== ms <= 0) {
+      this.viewport.classList.toggle("locked", ms > 0);
+      this.lockBadge.hidden = ms <= 0;
+    }
     if (ms > 0) this.lockBadge.textContent = `Frozen ${(ms / 1000).toFixed(1)}`;
   }
 
