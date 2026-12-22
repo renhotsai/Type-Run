@@ -21,6 +21,9 @@ interface DrawnTile {
   letter: string;
 }
 
+/** The key to press, written on the obstacles that have no letter. */
+const KEY_NAMES: Record<string, string> = { " ": "空白鍵", ",": "逗號 ,", ".": "句號 ." };
+
 const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "→" };
 /** For steps that also go a row forward. */
 const ARROW_AHEAD: Record<Direction, string> = { left: "↖", forward: "↑", right: "↗" };
@@ -92,6 +95,13 @@ export class Renderer {
     el.style.transform = this.tileTransform(tile.x, tile.y);
     el.innerHTML = `<span class="letter"></span><span class="dir"></span>`;
     if (isBarrier(tile)) el.insertAdjacentHTML("beforeend", `<span class="taps">×2</span>`);
+    const keyName = KEY_NAMES[tile.letter];
+    if (keyName) {
+      const keycap = document.createElement("span");
+      keycap.className = "keycap";
+      keycap.textContent = keyName;
+      el.append(keycap);
+    }
     this.track.insertBefore(el, this.player);
     const drawn = { tile, el, type: tile.type, letter: "" };
     this.tiles.set(tile.id, drawn);

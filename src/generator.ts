@@ -1,6 +1,7 @@
-import { getTile, isBarrier, isWalkable } from "./map";
+import { SYMBOL_OBSTACLES, getTile, isBarrier, isWalkable } from "./map";
 import { MAP_WIDTH, type FloorTile, type GameMap } from "./types";
 
+/** Rows before the rows across the whole track are put in. */
 export const MAP_LENGTH = 40;
 /** Rows of light warm-up, and rows of the hardest stretch at the end. */
 export const WARM_UP_ROWS = 10;
@@ -16,6 +17,12 @@ const MIDDLE_DENSITY = [0.25, 0.45] as const;
 const FINAL_DENSITY = 0.6;
 
 export type Rng = () => number;
+/**
+ * Where a ditch, a low rail or a wall crosses the whole track: after the first
+ * row from here on without a barrier. The first three show one kind each, early on.
+ */
+const CROSSINGS = [2, 6, 10, 16, 22, 28] as const;
+
 type ObstacleKind = "blocked" | "trap" | "barrier";
 const KINDS: readonly ObstacleKind[] = ["blocked", "trap", "barrier"];
 
@@ -28,6 +35,7 @@ export function generateMap(seed: number): GameMap {
   const map = emptyMap(seed);
   placeObstacles(map, rng);
   fillLetters(map, rng);
+  addCrossings(map, mulberry32(~seed)); // draws of its own, so the rows from before stay as they were
   return map;
 }
 
@@ -138,6 +146,48 @@ function fillLetters(map: GameMap, rng: Rng): void {
     const free = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((letter) => !taken.includes(letter));
     tile.letter = free[Math.floor(rng() * free.length)];
   }
+}
+
+/**
+ * Rows across the whole track, so every player gets to practise the keys that
+ * the article runs ask for at a word's end. Each is a row of one kind of
+ * obstacle and a row of clear floor to land on.
+ */
+function addCrossings(map: GameMap, rng: Rng): void {
+  const symbols = Object.keys(SYMBOL_OBSTACLES);
+  const order = [...shuffled(symbols, rng), ...shuffled(symbols, rng)];
+  const rows = range(0, map.length).map((y) => map.tiles.slice(y * map.width, (y + 1) * map.width));
+  const after = new Map<number, string>();
+  CROSSINGS.forEach((first, i) => {
+    // A barrier in the row before would land on the obstacle, so it goes if no row is without.
+    const next = CROSSINGS[i + 1] ?? map.length - 1;
+    const y = range(first, next).find((row) => !rows[row].some(isBarrier)) ?? first;
+    rows[y] = rows[y].map((tile) => (isBarrier(tile) ? { ...tile, type: "normal", obstacle: undefined } : tile));
+    after.set(y, order[i]);
+  });
+
+  const all = rows.flatMap((row, y) => {
+    const symbol = after.get(y);
+    return symbol === undefined ? [row] : [row, crossingRow(symbol), landingRow(rows[y + 1], rng)];
+  });
+  map.tiles = all.flatMap((row, y) => row.map((tile, x) => ({ ...tile, id: `${x},${y}`, x, y })));
+  map.length = all.length;
+  map.finish = { ...map.finish, y: map.length - 1 };
+}
+
+function crossingRow(symbol: string): FloorTile[] {
+  return range(0, MAP_WIDTH).map((x) => ({ id: "", x, y: 0, letter: symbol, type: "special", obstacle: SYMBOL_OBSTACLES[symbol] }));
+}
+
+/** Clear floor, with letters that can't be confused with those of the row ahead (see fillLetters). */
+function landingRow(ahead: FloorTile[], rng: Rng): FloorTile[] {
+  const row: FloorTile[] = [];
+  for (let x = 0; x < MAP_WIDTH; x++) {
+    const taken = [row[x - 1], row[x - 2], ahead[x - 1], ahead[x], ahead[x + 1]].map((t) => t?.letter);
+    const free = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((letter) => !taken.includes(letter));
+    row.push({ id: "", x, y: 0, letter: free[Math.floor(rng() * free.length)], type: "normal" });
+  }
+  return row;
 }
 
 export function range(from: number, to: number): number[] {

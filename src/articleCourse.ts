@@ -1,6 +1,6 @@
 import { mulberry32, range, shuffled, type Rng } from "./generator";
-import { getTile, isBarrier } from "./map";
-import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types";
+import { SYMBOL_OBSTACLES, getTile, isBarrier } from "./map";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
 
 /** Rows around the player that are drawn; a long article has hundreds. */
 const DRAWN_BEHIND = 6;
@@ -19,11 +19,7 @@ const COLUMN_GROUPS: ReadonlyArray<readonly number[]> = [[2], [1, 4], [0, 3]];
 const REACH = 3;
 
 /** What stands at the end of a word, by the key that gets past it. */
-const WORD_END: Record<string, Obstacle> = {
-  " ": { type: "ditch", action: "jump", enabled: true },
-  ",": { type: "low_barrier", action: "slide", enabled: true },
-  ".": { type: "wall", action: "climb", enabled: true },
-};
+const WORD_END = SYMBOL_OBSTACLES;
 const WORD_END_KEYS = Object.keys(WORD_END);
 
 /**

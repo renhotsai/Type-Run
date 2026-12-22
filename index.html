@@ -29,16 +29,30 @@
             <div><dt>打錯</dt><dd id="stat-misses">0</dd></div>
           </dl>
         </header>
-        <section class="viewport" id="viewport" aria-label="地圖">
-          <div class="track" id="track"></div>
-          <p class="lock-badge" id="lock" hidden></p>
-          <div class="finish-overlay" id="finish" hidden>
-            <p class="finish-title">完成！</p>
-            <p id="finish-detail"></p>
-            <button type="button" id="copy-map">複製這張地圖的連結</button>
-            <p class="hint">按 Enter 換一張新地圖</p>
-          </div>
-        </section>
+        <div class="board">
+          <section class="viewport" id="viewport" aria-label="地圖">
+            <div class="track" id="track"></div>
+            <p class="lock-badge" id="lock" hidden></p>
+            <div class="finish-overlay" id="finish" hidden>
+              <p class="finish-title">完成！</p>
+              <p id="finish-detail"></p>
+              <button type="button" id="copy-map">複製這張地圖的連結</button>
+              <p class="hint">按 Enter 換一張新地圖</p>
+            </div>
+          </section>
+          <aside class="guide" aria-labelledby="guide-title">
+            <h2 id="guide-title">障礙怎麼過</h2>
+            <p class="note" id="guide-note" hidden>打完一個字，三種障礙會並排。選原文接下來的那一個：空格、逗號或句號。</p>
+            <ul>
+              <li><span class="tile special ditch"></span><span><b>溝：按空白鍵</b>跳過去</span></li>
+              <li><span class="tile special low_barrier"></span><span><b>矮欄：按逗號 ,</b>從下面滑過去</span></li>
+              <li><span class="tile special wall"></span><span><b>牆：按句號 .</b>翻過去</span></li>
+              <li><span class="tile special high_barrier"><span class="taps">×2</span></span><span><b>欄杆：字母快速連打兩次</b>跳到後面一格</span></li>
+              <li><span class="tile trap"></span><span><b>洞：別踩</b>掉下去會鎖鍵盤 3 秒</span></li>
+              <li><span class="tile blocked"></span><span><b>紅斜紋：不能走</b>繞過去</span></li>
+            </ul>
+          </aside>
+        </div>
         <div class="run-foot">
           <p class="help" id="help"></p>
           <button type="button" class="secondary" id="run-menu">換難度</button>

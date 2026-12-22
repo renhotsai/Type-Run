@@ -90,6 +90,7 @@ function startRun(game: Game, seed: number, writing: Run["writing"], playable: b
   // Give up focus, so keys go to the game and not to the button that started it.
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
+  $("guide-note").hidden = !writing;
   show("run");
   run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, writing, playable };
   updateHud(run);

@@ -16,9 +16,9 @@ describe("Game", () => {
     expect(g.player.combo).toBe(3);
   });
 
-  it("ignores non-letters and counts wrong letters as misses without moving", () => {
+  it("ignores other keys and counts wrong letters and symbols as misses without moving", () => {
     const g = make();
-    expect(g.handleLetter(" ")).toEqual({ kind: "ignored" });
+    expect(g.handleLetter("1")).toEqual({ kind: "ignored" });
     expect(g.handleLetter("Enter")).toEqual({ kind: "ignored" });
     g.handleLetter("H");
     expect(g.handleLetter("Z")).toEqual({ kind: "miss", letter: "Z" });
@@ -26,7 +26,8 @@ describe("Game", () => {
     expect([g.player.x, g.player.y]).toEqual([2, 1]);
     expect(g.player.combo).toBe(0);
     expect(g.player.bestCombo).toBe(1);
-    expect(g.stats.misses).toBe(2);
+    expect(g.handleLetter(" ")).toEqual({ kind: "miss", letter: " " });
+    expect(g.stats.misses).toBe(3);
   });
 
   it("does not allow diagonal moves", () => {
