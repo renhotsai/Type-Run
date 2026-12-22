@@ -3,7 +3,7 @@ import { SYMBOL_OBSTACLES, getTile, isBarrier } from "./map";
 import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
 
 /** Rows around the player that are drawn; a long article has hundreds. */
-const DRAWN_BEHIND = 6;
+const DRAWN_BEHIND = 8; // the camera stops at the end while the player walks on
 const DRAWN_AHEAD = 12;
 
 /** Chances inside a word: a hole or a block on a wrong letter, a ×2 barrier on any. */

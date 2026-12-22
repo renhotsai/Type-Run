@@ -47,6 +47,7 @@ export class Renderer {
     private lockBadge: HTMLElement,
   ) {
     track.replaceChildren(); // the previous run's map
+    viewport.classList.remove("miss"); // or its flash plays again when the run appears
     viewport.style.setProperty("--tile", `${TILE}px`);
     viewport.style.setProperty("--jump-window", `${JUMP_WINDOW_MS}ms`);
     viewport.style.width = `${MAP_WIDTH * STEP - GAP + 2 * GAP}px`;
@@ -173,7 +174,6 @@ export class Renderer {
     } else if (result.kind === "move") {
       const { el, tile } = this.tiles.get(`${this.game.player.x},${this.game.player.y}`)!;
       el.classList.toggle("filled", !!tile.filled);
-      restartAnimation(el, "hit");
       const animation = BODY_ANIMATION[result.action];
       if (animation) this.animateBody(animation);
     } else if (result.kind === "fall") {
