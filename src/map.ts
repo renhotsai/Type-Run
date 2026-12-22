@@ -1,4 +1,4 @@
-import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types.js";
 
 /** Obstacles passed with a key of their own instead of a letter. */
 export const SYMBOL_OBSTACLES: Readonly<Record<string, Obstacle>> = {

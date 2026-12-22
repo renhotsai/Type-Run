@@ -1,4 +1,5 @@
 import { ARTICLES, wordCount, type Article, type ArticleLevel } from "./articles";
+import { element } from "./dom";
 
 /** What lies on a lane behind its letter, far to near. */
 type Scenery = "floor" | "hole" | "ditch" | "rail" | "wall";
@@ -39,6 +40,7 @@ export class StartScreen {
     private root: HTMLElement,
     private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
+    private onBack: () => void,
   ) {}
 
   showLevels(): void {
@@ -78,7 +80,7 @@ export class StartScreen {
   private addBack(): void {
     const back = element("button", "secondary menu-back", "Change level (Esc)");
     back.type = "button";
-    back.addEventListener("click", () => this.showLevels());
+    back.addEventListener("click", this.onBack);
     this.root.append(back);
   }
 
@@ -139,11 +141,4 @@ function title(): HTMLElement {
   const heading = element("h1", "menu-title", ...words);
   heading.setAttribute("aria-label", "TYPE RUN");
   return heading;
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: (Node | string)[]) {
-  const el = document.createElement(tag);
-  el.className = className;
-  el.append(...children);
-  return el;
 }

@@ -1,6 +1,6 @@
-import { mulberry32, range, shuffled, type Rng } from "./generator";
-import { SYMBOL_OBSTACLES, getTile, isBarrier, tilesAround } from "./map";
-import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types";
+import { mulberry32, range, shuffled, type Rng } from "./generator.js";
+import { SYMBOL_OBSTACLES, getTile, isBarrier, tilesAround } from "./map.js";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Point, type Target } from "./types.js";
 
 /** Chances inside a word: a hole or a block on a wrong letter, a ×2 barrier on any. */
 const HOLE_CHANCE = 0.22;

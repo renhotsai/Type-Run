@@ -117,7 +117,7 @@ describe("a timed run", () => {
     expect(game.handleLetter("C")).toEqual({ kind: "ignored" });
     expect(game.finished).toBe(true);
     expect(game.player.score).toBe(10);
-    expect(game.stats.keys).toBe(1);
+    expect(game.log).toEqual([{ key: "B", at: 0 }]);
   });
 });
 
