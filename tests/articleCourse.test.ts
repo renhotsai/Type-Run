@@ -38,6 +38,14 @@ describe("articles", () => {
   it("only use letters, single spaces, commas and periods the game can ask for", () => {
     for (const { id, text } of ARTICLES) expect(text, id).toMatch(/^([A-Za-z]+[,.]? )*[A-Za-z]+\.$/);
   });
+  it("can each be picked with their own letter on the start screen", () => {
+    const picks = ARTICLES.map((a) => `${a.level} ${a.key}`);
+    expect(new Set(picks).size).toBe(ARTICLES.length);
+    for (const { key, title } of ARTICLES) {
+      expect(key).toMatch(/^[A-Z]$/);
+      expect(title.toUpperCase()).toContain(key);
+    }
+  });
   it("have unique ids and stay near their level's length", () => {
     expect(new Set(ARTICLES.map((a) => a.id)).size).toBe(ARTICLES.length);
     const limits = { normal: [10, 20], hard: [30, 50], expert: [65, 95] };

@@ -322,7 +322,6 @@ body {
 .keyboard-gate button { margin-top: 8px; }
 
 [hidden] { display: none !important; }
-#levels { display: flex; flex-direction: column; gap: 20px; }
 .screen { width: min(600px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 16px; }
 .screen h1 { margin: 0; font-size: 28px; letter-spacing: 0.2em; text-align: center; }
 .screen h2 { margin: 0; font-size: 24px; }
@@ -331,20 +330,6 @@ body {
 .run-foot { display: flex; align-items: center; gap: 12px; }
 .run-foot p { margin: 0; }
 
-.level h2 { font-size: 18px; display: flex; align-items: baseline; gap: 10px; }
-.level h2 small { font-size: 14px; font-weight: 400; color: #8a93ab; }
-.level-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
-.level-choices button {
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--tile-bg);
-  color: #e6e9f2;
-  font: 600 15px system-ui, -apple-system, "Noto Sans TC", sans-serif;
-  text-align: left;
-  cursor: pointer;
-}
-.level-choices button:hover { background: #2f364b; }
 button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 
 .article-text {
@@ -383,4 +368,162 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
   color: var(--target-fg);
   font: 700 16px system-ui, -apple-system, sans-serif;
   cursor: pointer;
+}
+
+/* Start screen: the player's first move is picking a lane. Sizes follow --u so the scene fits any window. */
+.menu {
+  --u: min(11.5vw, 15.5vh);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  background: linear-gradient(#1b2440, #0f1117 45%);
+}
+/* Fixed proportions, so the view down the lanes is the same in every window. */
+.menu-stage { position: relative; height: calc(var(--u) * 6.45); }
+.menu-title {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--u) * 0.3);
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 0.5);
+}
+.menu-title span { display: flex; gap: calc(var(--u) * 0.08); }
+.menu-title b {
+  width: calc(var(--u) * 0.7);
+  height: calc(var(--u) * 0.7);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--u) * 0.12);
+  background: var(--target-bg);
+  color: var(--target-fg);
+  box-shadow: 0 calc(var(--u) * 0.1) 0 #a87c17;
+  font: 800 calc(var(--u) * 0.46) ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.menu-scene {
+  position: absolute;
+  inset: calc(var(--u) * 1.1) 0 0;
+  perspective: calc(var(--u) * 8);
+  perspective-origin: 50% -25%;
+  -webkit-mask-image: linear-gradient(transparent, #000 16%);
+  mask-image: linear-gradient(transparent, #000 16%);
+}
+.menu-floor {
+  position: absolute;
+  bottom: calc(var(--u) * 0.55);
+  left: 50%;
+  display: flex;
+  gap: calc(var(--u) * 0.1);
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) rotateX(54deg);
+}
+.menu-lane { width: calc(var(--u) * 2.1); transform-style: preserve-3d; }
+.menu-row {
+  position: relative;
+  height: calc(var(--u) * 1.4);
+  margin-bottom: calc(var(--u) * 0.1);
+  border-radius: calc(var(--u) * 0.12);
+  background: var(--tile-bg);
+  transform-style: preserve-3d;
+}
+.menu-row.hole::before {
+  content: "";
+  position: absolute;
+  inset: 12% 20%;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 2px 0 rgb(255 255 255 / 0.2);
+}
+.menu-row.ditch { background: linear-gradient(#000 55%, #10131c); box-shadow: 0 -3px 0 #46506b, 0 3px 0 #46506b; border-radius: 0; }
+/* Rail and wall stand up from the floor. */
+.menu-row.rail::before, .menu-row.wall::before, .menu-runner::before {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 35%;
+  height: calc(var(--u) * 0.8);
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+}
+.menu-row.rail::before {
+  border: solid #aab2c8;
+  border-width: 0 calc(var(--u) * 0.07);
+  background: repeating-linear-gradient(90deg, #58a6ff 0 calc(var(--u) * 0.2), #e6e9f2 calc(var(--u) * 0.2) calc(var(--u) * 0.4)) 0 0 / 100% 34% no-repeat;
+}
+.menu-row.wall::before {
+  height: calc(var(--u) * 0.95);
+  background:
+    repeating-linear-gradient(#5b2f26 0 3px, transparent 3px calc(var(--u) * 0.19)),
+    repeating-linear-gradient(90deg, #5b2f26 0 3px, transparent 3px calc(var(--u) * 0.37)),
+    #b5654d;
+}
+.menu-choice {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 700 calc(var(--u) * 0.4)/1.15 system-ui, -apple-system, "Noto Sans TC", sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.menu-key {
+  height: calc(var(--u) * 1.5);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--u) * 0.12);
+  background: var(--target-bg);
+  color: var(--target-fg);
+  font: 800 calc(var(--u) * 1.05) ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.menu-choice:hover .menu-key { background: #ffd968; }
+.menu-choice.picked .menu-key { background: var(--current); }
+.menu-choice:focus-visible { outline: none; }
+.menu-choice:focus-visible .menu-key { outline: calc(var(--u) * 0.06) solid var(--current); outline-offset: 3px; }
+.menu-label { display: block; height: calc(var(--u) * 1.3); padding-top: calc(var(--u) * 0.14); }
+.menu-name { display: block; text-wrap: balance; }
+.menu-name.long { font-size: calc(var(--u) * 0.34); }
+.menu-note { display: block; font-size: calc(var(--u) * 0.29); font-weight: 500; color: #b4bdd4; }
+.menu-start { height: calc(var(--u) * 0.95); }
+.menu-runner {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--u) * 0.1);
+  width: calc(var(--u) * 0.6);
+  height: calc(var(--u) * 0.6);
+  margin-left: calc(var(--u) * -0.3);
+  transform-style: preserve-3d;
+  pointer-events: none;
+  background: rgb(0 0 0 / 0.45);
+  transition: transform 280ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+/* A cube: front face, and the lid one side-length above the floor. */
+.menu-runner::before { left: 0; right: 0; bottom: 0; height: 100%; background: var(--current); }
+.menu-runner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #a5f0e8;
+  transform: translateZ(calc(var(--u) * 0.6));
+}
+.menu-hint {
+  position: absolute;
+  bottom: calc(var(--u) * 0.18);
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: max(15px, calc(var(--u) * 0.18));
+  color: #e6e9f2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-runner { transition: none; }
 }

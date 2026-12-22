@@ -1,7 +1,7 @@
 import "./style.css";
 import { ArticleCourse } from "./articleCourse";
-import type { Article } from "./articles";
-import { renderMenu, renderWritten } from "./articleScreens";
+import type { Article, ArticleLevel } from "./articles";
+import { renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
 import { Game, type MoveResult } from "./game";
 import { generateMap } from "./generator";
@@ -10,6 +10,7 @@ import { mountKeyboardGate } from "./keyboardGate";
 import { mapCourse, validateMap } from "./map";
 import { Renderer } from "./render";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
+import { StartScreen } from "./startScreen";
 
 const $ = (id: string) => document.getElementById(id)!;
 // Registered first (capture phase) so the unlocking key never reaches the game.
@@ -45,10 +46,13 @@ function show(next: typeof screen): void {
   if (next !== "run") run = null;
 }
 
-function openMenu(): void {
+/** The start screen: the difficulties, or the articles of one of them. */
+function openMenu(level?: ArticleLevel): void {
   forgetSharedMap();
+  (document.activeElement as HTMLElement | null)?.blur();
   show("menu");
-  $("levels").querySelector("button")!.focus();
+  if (level) startScreen.showArticles(level);
+  else startScreen.showLevels();
 }
 
 /** The address must stop pointing at a shared map once the player leaves it. */
@@ -161,19 +165,24 @@ function expireJump(run: Run): void {
 
 const input = new LetterInput(
   (letter) => {
+    if (screen === "menu") startScreen.type(letter);
     if (!run) return;
     expireJump(run); // a late second tap must show the failure before starting over
     present(run, run.game.handleLetter(letter));
   },
   // Outside a run, keys such as Space belong to the buttons on screen.
-  (letter) => !!run?.playable && !run.game.finished && run.game.course.keys.test(letter),
+  (letter) =>
+    screen === "menu"
+      ? /^[A-Z]$/.test(letter)
+      : !!run?.playable && !run.game.finished && run.game.course.keys.test(letter),
 );
 input.attach(window);
 
-renderMenu($("levels"), () => startEasy(), openReading);
+const startScreen = new StartScreen($("menu"), () => startEasy(), openReading);
 $("reading-start").addEventListener("click", () => reading && startArticle(reading));
 $("result-again").addEventListener("click", () => reading && openReading(reading));
-for (const id of ["reading-menu", "run-menu", "result-menu"]) $(id).addEventListener("click", openMenu);
+$("run-menu").addEventListener("click", () => openMenu());
+for (const id of ["reading-menu", "result-menu"]) $(id).addEventListener("click", () => openMenu(reading?.level));
 
 const copyMapButton = $("copy-map") as HTMLButtonElement;
 const mapLink = () => urlWithSeed(location.href, run!.seed);
@@ -200,7 +209,8 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (screen === "run") restart();
-    else if (screen !== "menu") openMenu();
+    else if (screen === "menu") openMenu();
+    else openMenu(reading?.level);
   } else if (e.key === "Enter" && !onButton && run?.game.finished) {
     e.preventDefault();
     restart();

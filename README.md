@@ -26,6 +26,7 @@ npm run build    # type check + production build
 
 ## Controls
 
+- On the start screen, type the letter on a lane (or click it) to pick a difficulty, then an article. Esc goes back.
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
@@ -50,7 +51,8 @@ In an article run:
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/articles.ts` | The built-in articles |
 | `src/articleCourse.ts` | Article + seed → floor, letters and word-end obstacles laid as the player goes, and what they wrote |
-| `src/articleScreens.ts` | Difficulty menu and the result text |
+| `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the articles |
+| `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
 | `src/render.ts` | DOM renderer; CSS transitions never block input |
