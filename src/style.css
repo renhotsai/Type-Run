@@ -145,7 +145,7 @@ body {
   z-index: 5;
   inset: 0;
   display: grid;
-  place-content: center;
+  place-content: safe center;
   text-align: center;
   background: rgb(20 26 51 / 0.82);
   gap: 4px;
@@ -198,16 +198,18 @@ body {
 .guide li b { display: block; color: #fff; }
 .guide .tile { flex: none; zoom: 0.6; }
 .guide .note { margin: 0; font-size: 14px; line-height: 1.45; color: #fff; }
-.run-foot { bottom: 16px; right: 16px; width: 262px; padding: 14px 18px; display: grid; gap: 10px; justify-items: start; }
+/* Above the finish screen, so its button still works there. */
+.run-foot { z-index: 6; bottom: 16px; right: 16px; width: 262px; padding: 14px 18px; display: grid; gap: 10px; justify-items: start; }
 .run-foot p { margin: 0; color: #c3cbe0; }
 @media (max-width: 1180px), (max-height: 760px) {
   /* No room for everything: the guide is there until the first key. */
   .guide { zoom: 0.85; }
   #run.started .guide, #run.started .run-foot .help { display: none; }
-  .run-foot { width: auto; }
+  .run-foot { width: auto; right: auto; left: 16px; }
   .run-foot .help { max-width: 230px; }
 }
 @media (max-width: 900px) {
+  .run-foot { left: auto; right: 16px; }
   .run-text { top: auto; bottom: 16px; width: min(270px, calc(100vw - 180px)); padding: 12px 16px; }
   .run-text p { font-size: 15px; }
 }

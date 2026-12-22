@@ -15,6 +15,7 @@ const ROOF_DEPTH = 7;
 const roofGeometry = new BoxGeometry(1, ROOF_DEPTH, ROW).translate(0, -ROOF_DEPTH / 2, 0);
 const roofMaterials = COLORS.roofs.map((color) => new MeshStandardMaterial({ color, roughness: 0.9 }));
 const labelGeometry = new PlaneGeometry(0.92, 0.92 * 1.28).rotateX(-Math.PI / 2);
+const cornerGeometry = new PlaneGeometry(0.42, 0.36).rotateX(-Math.PI / 2).translate(-0.23, 0.02, -0.4);
 const signGeometry = new PlaneGeometry(0.88, 0.316);
 const timerGeometry = new PlaneGeometry(0.84, 0.1).rotateX(-Math.PI / 2).translate(0.42, 0, 0); // shrinks to the left
 const timerMaterial = new MeshStandardMaterial({ color: "#fff", emissive: "#fff" });
@@ -53,6 +54,8 @@ const BUMP_MS = 380;
 interface DrawnTile {
   tile: FloorTile;
   label: Mesh | null;
+  /** The second key of a hurdle. */
+  corner: Mesh | null;
   /** The key written on an obstacle. */
   sign: Mesh | null;
   prop: Mesh | null;
@@ -116,7 +119,7 @@ export class Renderer {
     // The second key can be on the tile behind.
     const second = pendingJump && course.jumpKey(pendingJump.tile) ? pendingJump.landing.id : null;
     for (const [id, drawn] of this.tiles) {
-      const { tile, label, sign } = drawn;
+      const { tile, label, corner, sign } = drawn;
       const inReach = targets.has(id) || id === second;
       if (sign) {
         sign.material = this.stage.labels.sign(KEY_NAMES[tile.letter], inReach);
@@ -126,12 +129,11 @@ export class Renderer {
       let mark: Mark = inReach ? "target" : course.isFinishLine(tile) ? "finish" : "idle";
       if (tile === pendingJump?.tile) mark = "armed";
       if (tile.x === player.x && tile.y === player.y) mark = "here";
-      let corner = "";
-      if (isBarrier(tile)) {
+      if (corner) {
         const key = course.jumpKey(tile);
-        corner = key ? `+${key}` : mark === "armed" ? "×1" : "×2";
+        corner.material = this.stage.labels.corner(key ? `+${key}` : mark === "armed" ? "×1" : "×2", mark);
       }
-      label.material = this.stage.labels.floor({ letter: tile.letter, mark, hole: tile.type === "trap", corner });
+      label.material = this.stage.labels.floor({ letter: tile.letter, mark, hole: tile.type === "trap" });
     }
 
     this.timer.visible = !!pendingJump;
@@ -181,6 +183,7 @@ export class Renderer {
     const type = tile.obstacle?.type;
 
     let label: Mesh | null = null;
+    let corner: Mesh | null = null;
     let sign: Mesh | null = null;
     if (tile.letter in KEY_NAMES) {
       sign = new Mesh(signGeometry);
@@ -198,6 +201,11 @@ export class Renderer {
       label.position.y = 0.012;
       label.renderOrder = 1;
       group.add(label);
+      if (isBarrier(tile)) {
+        corner = new Mesh(cornerGeometry);
+        corner.renderOrder = 2;
+        group.add(corner);
+      }
     }
 
     let prop: Mesh | null = null;
@@ -206,7 +214,7 @@ export class Renderer {
       prop = this.solid(geometry);
       group.add(prop);
     }
-    this.tiles.set(tile.id, { tile, label, sign, prop });
+    this.tiles.set(tile.id, { tile, label, corner, sign, prop });
   }
 
   private solid(geometry: BufferGeometry): Mesh {
@@ -230,20 +238,27 @@ export class Renderer {
     const now = performance.now();
     if (result.kind === "miss") {
       restartAnimation(this.viewport, "miss");
-      this.bump = { at: now, prop: null };
+      this.setBump({ at: now, prop: null });
     } else if (result.kind === "move") {
       const { x, y } = this.game.player;
       // A run still climbing out of a hole or rolling just gets going.
-      this.fall = this.bump = null;
-      this.motion.go(spot(x, y), result.action);
+      this.fall = null;
+      this.setBump(null);
+      const overDitch = this.tiles.get(`${x},${y - 1}`)?.tile.obstacle?.type === "ditch";
+      this.motion.go(spot(x, y), result.action === "jump" && overDitch ? "leap" : result.action);
     } else if (result.kind === "fall") {
       this.fall = { at: now, ...spot(result.tile.x, result.tile.y) };
     } else if (result.kind === "jump-start") {
       this.jumpSince = now;
     } else if (result.kind === "jump-fail") {
-      this.bump = { at: now, prop: this.tiles.get(result.tile.id)?.prop ?? null };
+      this.setBump({ at: now, prop: this.tiles.get(result.tile.id)?.prop ?? null });
       restartAnimation(this.viewport, "miss");
     }
+  }
+
+  private setBump(bump: Renderer["bump"]): void {
+    this.bump?.prop?.rotation.set(0, 0, 0); // it can still be shaking
+    this.bump = bump;
   }
 
   /** Called every frame. */
@@ -252,9 +267,7 @@ export class Renderer {
     const dt = Math.min(0.05, elapsed);
     this.last = now;
     const { motion, stage } = this;
-    const ditch = motion.passing?.action === "jump" && this.passesDitch;
-    motion.advance(dt);
-    if (ditch && !this.passesDitch) this.rolledAt = now;
+    if (motion.advance(dt).includes("leap")) this.rolledAt = now;
     const { x, z } = motion.position;
     this.moveRunner(now, dt, x, z);
     stage.follow(x, z, motion.speed, dt);
@@ -263,16 +276,6 @@ export class Renderer {
     }
     this.syncLock();
     stage.render(elapsed);
-  }
-
-  /** Whether the jump on screen is over a ditch and not a hurdle. */
-  private get passesDitch(): boolean {
-    const { passing, position } = this.motion;
-    if (passing?.action !== "jump") return false;
-    // The obstacle is halfway.
-    const start = -position.z / ROW - passing.progress * 2;
-    const tile = this.tiles.get(`${Math.round(position.x + 2)},${Math.round(start) + 1}`)?.tile;
-    return tile?.obstacle?.type === "ditch";
   }
 
   private moveRunner(now: number, dt: number, x: number, z: number): void {
@@ -299,8 +302,9 @@ export class Renderer {
         height = WALL_HEIGHT * Math.min(1, smooth(p / 0.36), smooth((1 - p) / 0.3));
         runner.take(p < 0.3 ? "reach" : p < 0.7 ? "climb" : "leap", dt, 26);
       } else {
-        height = (this.passesDitch ? 0.85 : 0.75) * 4 * p * (1 - p);
-        runner.take(this.passesDitch ? "leap" : "hurdle", dt, 26);
+        const leaps = passing.action === "leap";
+        height = (leaps ? 0.85 : 0.75) * 4 * p * (1 - p);
+        runner.take(leaps ? "leap" : "hurdle", dt, 26);
       }
     } else if (rolled < 1) {
       turn = smooth(rolled);

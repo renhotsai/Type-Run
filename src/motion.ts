@@ -1,5 +1,8 @@
 import type { SpecialAction } from "./types";
 
+/** Jumps are told apart: a leap goes over a ditch, a jump over a hurdle. */
+export type Stunt = SpecialAction | "leap";
+
 export interface Spot {
   x: number;
   z: number;
@@ -9,7 +12,7 @@ interface Leg {
   from: Spot;
   to: Spot;
   length: number;
-  action: SpecialAction;
+  action: Stunt;
 }
 
 /** Slower on obstacles, so there is time to see the move. */
@@ -46,20 +49,20 @@ export class Motion {
   }
 
   /** The obstacle being passed and how far along it is, 0 to 1. */
-  get passing(): { action: SpecialAction; progress: number } | null {
+  get passing(): { action: Stunt; progress: number } | null {
     const leg = this.legs[0];
     return leg && leg.action !== "none" ? { action: leg.action, progress: this.done / leg.length } : null;
   }
 
-  go(to: Spot, action: SpecialAction): void {
+  go(to: Spot, action: Stunt): void {
     const from = this.legs.at(-1)?.to ?? this.spot;
     const length = Math.hypot(to.x - from.x, to.z - from.z);
     if (length) this.legs.push({ from, to, length, action });
   }
 
   /** Returns the obstacles that were left behind during this step. */
-  advance(dt: number): SpecialAction[] {
-    const passed: SpecialAction[] = [];
+  advance(dt: number): Stunt[] {
+    const passed: Stunt[] = [];
     if (!this.legs.length) {
       this.speed = 0;
       return passed;

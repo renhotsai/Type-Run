@@ -13,8 +13,6 @@ interface FloorLabel {
   letter: string;
   mark: Mark;
   hole: boolean;
-  /** What the second key of a jump is, in the corner. */
-  corner: string;
 }
 
 const LOOKS: Record<Mark, { fill: string; text: string }> = {
@@ -37,6 +35,12 @@ export class Labels {
 
   floor(label: FloorLabel): MeshBasicMaterial {
     return this.get(JSON.stringify(label), WIDTH, HEIGHT, (ctx) => drawFloor(ctx, label));
+  }
+
+  /** The second key of a jump. On its own, or there would be a floor label for every pair of letters. */
+  corner(text: string, mark: Mark): MeshBasicMaterial {
+    const color = LOOKS[mark].text;
+    return this.get(`corner ${text} ${color}`, 96, 64, (ctx) => write(ctx, text, 48, 32, 46, color));
   }
 
   sign(text: string, inReach: boolean): MeshBasicMaterial {
@@ -72,7 +76,7 @@ export class Labels {
   }
 }
 
-function drawFloor(ctx: CanvasRenderingContext2D, { letter, mark, hole, corner }: FloorLabel): void {
+function drawFloor(ctx: CanvasRenderingContext2D, { letter, mark, hole }: FloorLabel): void {
   const { fill, text } = LOOKS[mark];
   ctx.fillStyle = hole && mark === "idle" ? "#e6e9f2" : fill;
   ctx.beginPath();
@@ -84,7 +88,6 @@ function drawFloor(ctx: CanvasRenderingContext2D, { letter, mark, hole, corner }
   }
   const color = hole ? (mark === "target" ? COLORS.target : "#fff") : text;
   write(ctx, letter, WIDTH / 2, HEIGHT / 2 + 4, hole ? 104 : 146, color);
-  if (corner) write(ctx, corner, 42, 40, 44, color);
 }
 
 function write(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string): void {

@@ -99,6 +99,7 @@ async function startRanked(start: (ticket: Ticket | null) => void): Promise<void
     const here = visit;
     waiting = here;
     run = null; // no typing on in the old run
+    $("run").classList.remove("started"); // the message below must show
     $("help").textContent = $("finish-hint").textContent = "Fetching a fresh map...";
     await tickets.ready();
     if (here !== visit) return;

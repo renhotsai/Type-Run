@@ -47,6 +47,8 @@ export class Stage {
   private city: Mesh[];
   private eye = { x: 0, z: 0 };
   private rush = 0;
+  /** Resizing clears the picture, so it waits for the next one to be drawn. */
+  private resized = true;
   private sharpness = 2;
   /** Seconds per frame, averaged. */
   private pace = 1 / 60;
@@ -79,8 +81,7 @@ export class Stage {
     });
 
     host.prepend(this.canvas);
-    new ResizeObserver(() => this.resize()).observe(host);
-    this.resize();
+    new ResizeObserver(() => (this.resized = true)).observe(host);
   }
 
   /**
@@ -88,21 +89,22 @@ export class Stage {
    * than one that follows the typing.
    */
   private watchPace(dt: number): void {
-    if (dt > 0.1) return; // the tab was away
-    this.pace += (dt - this.pace) * 0.04;
+    if (dt > 1) return; // the tab was away
+    // Slowly, so a short hiccup doesn't count.
+    this.pace += (Math.min(dt, 0.05) - this.pace) * 0.02;
     if (this.pace < 1 / 42 || this.sharpness <= 1) return;
     this.sharpness = Math.max(1, this.sharpness - 0.5);
     this.pace = 1 / 60;
-    this.resize();
+    this.resized = true;
   }
 
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (!width || !height) return;
+    this.resized = false;
     this.gl.setPixelRatio(Math.min(devicePixelRatio, this.sharpness));
     this.gl.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.aim();
   }
 
   /** Put the camera behind a runner who hasn't started yet. */
@@ -120,6 +122,7 @@ export class Stage {
 
   render(dt: number): void {
     this.watchPace(dt);
+    if (this.resized) this.resize();
     this.aim();
     const { x, z } = this.eye;
     this.camera.position.set(x, 4.9, z + 4.3);
