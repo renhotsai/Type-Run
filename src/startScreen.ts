@@ -40,6 +40,7 @@ export class StartScreen {
     private root: HTMLElement,
     private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
+    private onBack: () => void,
   ) {}
 
   showLevels(): void {
@@ -79,7 +80,7 @@ export class StartScreen {
   private addBack(): void {
     const back = element("button", "secondary menu-back", "Change level (Esc)");
     back.type = "button";
-    back.addEventListener("click", () => this.showLevels());
+    back.addEventListener("click", this.onBack);
     this.root.append(back);
   }
 

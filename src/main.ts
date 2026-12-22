@@ -331,7 +331,7 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading);
+const startScreen = new StartScreen($("menu"), (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
 $("reading-start").addEventListener("click", () => {
   const article = reading;
   if (article) void startRanked((ticket) => startArticle(article, ticket));
