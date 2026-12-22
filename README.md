@@ -36,7 +36,8 @@ npm run build    # type check + production build
 
 In an article run:
 
-- One of the letters next to you is the next one in the article. A wrong one still moves you on and leaves a typo. You can't go back over used floor.
+- The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right.
+- One of the letters within reach is the next one in the article. A wrong one still moves you on and leaves a typo.
 - At a word's end three obstacles stand side by side: Space jumps the ditch, comma slides under the rail, period climbs the wall. The wrong one throws you back and leaves a typo.
 - Jumping a barrier (×2) also writes the letter you land on. Capitals and the space after a comma or period are filled in too.
 - Esc goes back to the article to start over.
@@ -50,7 +51,7 @@ In an article run:
 | `src/generator.ts` | Seed → 5 × 40 map: obstacles that get denser, then letters |
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/articles.ts` | The built-in articles |
-| `src/articleCourse.ts` | Article + seed → floor, letters and word-end obstacles laid as the player goes, and what they wrote |
+| `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |
 | `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the articles |
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |

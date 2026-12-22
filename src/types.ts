@@ -5,9 +5,8 @@
 /**
  * "trap" (a visible hole, issue #3) is not in the design doc: unlike "gap" it has
  * a letter and can be typed, but the player falls and ends up back where they were.
- * "closed" is floor the player already used in an article run (issue #8).
  */
-export type TileType = "normal" | "blocked" | "special" | "gap" | "trap" | "closed";
+export type TileType = "normal" | "blocked" | "special" | "gap" | "trap";
 
 export type ObstacleType = "low_barrier" | "high_barrier" | "small_obstacle" | "wall" | "ditch";
 
@@ -25,7 +24,7 @@ export interface FloorTile {
   y: number;
   /**
    * The key that takes this tile: A–Z, or space / comma / period for the obstacles
-   * at a word's end. "" for tiles that can't be typed (gap, blocked, or not next).
+   * at a word's end. "" for tiles that can't be typed (gap, blocked, or plain floor).
    */
   letter: string;
   type: TileType;
@@ -80,7 +79,7 @@ export interface Course {
   readonly keys: RegExp;
   /** Tiles to draw. */
   readonly tiles: readonly FloorTile[];
-  /** Rows in the whole course, Infinity when it isn't known ahead. */
+  /** Rows in the whole course, more than `tiles` holds when only a part is drawn. */
   readonly rows: number;
   isFinishLine(tile: FloorTile): boolean;
   /** Legal next steps from the player's position, each with its own key. */

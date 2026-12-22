@@ -76,7 +76,6 @@ body {
   transition: background 80ms, color 80ms;
 }
 .tile.gap { background: transparent; }
-.tile.closed { background: #171b27; }
 .tile.blocked {
   background: repeating-linear-gradient(45deg, var(--blocked) 0 8px, #2a1c24 8px 16px);
 }

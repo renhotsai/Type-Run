@@ -1,13 +1,30 @@
-import { KINDS, floorRow, mulberry32, opensForward, range, shuffled, tryPlace, type Rng } from "./generator";
-import { getTargets, getTile, isBarrier, isWalkable } from "./map";
-import { MAP_WIDTH, type Course, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types";
+import { mulberry32, range, shuffled, type Rng } from "./generator";
+import { getTile, isBarrier } from "./map";
+import { MAP_WIDTH, type Course, type Direction, type FloorTile, type GameMap, type Obstacle, type Point, type Target } from "./types";
 
-/** Rows that exist ahead of the player. */
-const ROWS_AHEAD = 3;
-/** Rows behind the player that are still drawn. */
-const ROWS_BEHIND = 6;
-/** Chance for a tile inside a word to hold an obstacle. */
-const DENSITY = 0.3;
+/** Rows around the player that are drawn; a long article has hundreds. */
+const DRAWN_BEHIND = 6;
+const DRAWN_AHEAD = 12;
+
+/** Chances inside a word: a hole or a block on a wrong letter, a ×2 barrier on any. */
+const HOLE_CHANCE = 0.22;
+const BLOCK_CHANCE = 0.18;
+const BARRIER_CHANCE = 0.12;
+
+/**
+ * Columns for the right key of a row. Either pair puts it within reach exactly
+ * once, whichever column the player comes from.
+ */
+const RIGHT_COLUMNS = [
+  [1, 4],
+  [0, 3],
+] as const;
+
+const STEPS: ReadonlyArray<{ direction: Direction; dx: number }> = [
+  { direction: "left", dx: -1 },
+  { direction: "forward", dx: 0 },
+  { direction: "right", dx: 1 },
+];
 
 /** What stands at the end of a word, by the key that gets past it. */
 const WORD_END: Record<string, Obstacle> = {
@@ -30,45 +47,47 @@ export interface Written {
 }
 
 /**
- * A run that writes an article (issue #8). How many letters the player has used
- * when they reach a tile depends on the way they took, so a finished map can't
- * spell a text. Floor and obstacles are laid a few rows ahead instead, and the
- * tiles next to the player get their letters on arrival: one is the next letter
- * of the article, the others are wrong.
- *
- * The run never gets stuck: used floor is closed, so within a row the player
- * keeps going the same way, and both ends of every stretch of floor lead forward.
+ * A run that writes an article (issue #8). The whole course is laid before the
+ * start, so the player can read ahead. Every key goes one row forward (ahead
+ * left, straight, ahead right), which ties each row to one character of the
+ * article whatever way the player takes: a row of letters per letter, and at a
+ * word's end a row of obstacles with a row of clear floor to land on.
  */
 export class ArticleCourse implements Course {
   readonly keys = /^[A-Z ,.]$/;
-  readonly rows = Infinity;
   readonly written: Written[] = [];
-  private rng!: Rng;
-  private map!: GameMap;
-  private pos!: Point;
-  /** Index in the text of the next character to type. */
-  private next = 0;
-  private targets: Target[] = [];
-  private lastKey = "";
+  private map: GameMap;
+  /** Index in the text of the character each row asks for; -1 for clear floor. */
+  private charAtRow: number[] = [];
+  private pos: Point;
 
-  constructor(readonly text: string, private seed: number) {
-    this.restart();
+  constructor(readonly text: string, seed: number) {
+    const start = { x: Math.floor(MAP_WIDTH / 2), y: 0 };
+    this.map = { seed, width: MAP_WIDTH, length: 0, tiles: [], start, finish: start };
+    this.lay(mulberry32(seed));
+    this.map.finish = { x: start.x, y: this.map.length - 1 };
+    this.pos = start;
   }
 
   restart(): Point {
-    this.rng = mulberry32(this.seed);
-    const start = { x: Math.floor(MAP_WIDTH / 2), y: 0 };
-    this.map = { seed: this.seed, width: MAP_WIDTH, length: 1, tiles: floorRow(0), start, finish: { x: start.x, y: Infinity } };
-    this.pos = start;
-    this.next = 0;
-    this.lastKey = "";
+    this.pos = this.map.start;
     this.written.length = 0;
-    this.targets = this.layTargets();
-    return start;
+    for (const tile of this.map.tiles) delete tile.filled;
+    return this.pos;
+  }
+
+  get rows(): number {
+    return this.map.length;
   }
 
   get tiles(): readonly FloorTile[] {
-    return this.map.tiles.slice(Math.max(0, this.pos.y - ROWS_BEHIND) * MAP_WIDTH);
+    const from = Math.max(0, this.pos.y - DRAWN_BEHIND);
+    return this.map.tiles.slice(from * MAP_WIDTH, (this.pos.y + DRAWN_AHEAD + 1) * MAP_WIDTH);
+  }
+
+  /** Index in the text of the next character to type; its length at the end. */
+  get next(): number {
+    return this.pos.y === this.map.finish.y ? this.text.length : this.charAtRow[this.pos.y + 1];
   }
 
   /** How much of the article is behind the player, 0 to 1. */
@@ -82,36 +101,38 @@ export class ArticleCourse implements Course {
     return typed.length ? typed.filter((w) => w.kind === "correct").length / typed.length : 1;
   }
 
-  /** The text itself marks the end, so there is no line on the floor. */
-  isFinishLine(): boolean {
-    return false;
+  isFinishLine(tile: FloorTile): boolean {
+    return tile.y === this.map.finish.y;
   }
 
-  targetsFrom(): Target[] {
-    return this.targets;
+  targetsFrom(pos: Point): Target[] {
+    const targets: Target[] = [];
+    for (const { direction, dx } of STEPS) {
+      const tile = getTile(this.map, pos.x + dx, pos.y + 1);
+      if (!tile || tile.type === "blocked") continue;
+      if (tile.type === "trap") {
+        targets.push({ direction, tile, landing: getTile(this.map, pos.x, pos.y)! });
+      } else if (tile.obstacle) {
+        const solid = tile.letter in WORD_END && tile.letter !== this.keyAt(tile.y);
+        targets.push({ direction, tile, landing: getTile(this.map, tile.x, tile.y + 1)!, solid });
+      } else {
+        targets.push({ direction, tile, landing: tile });
+      }
+    }
+    return targets;
   }
 
   moved({ tile, landing }: Target): boolean {
-    this.write(tile, tile.letter === this.nextKey ? "correct" : "wrong");
-    this.next++;
-    this.lastKey = tile.letter;
-
-    for (const target of this.targets) target.tile.letter = "";
-    const left = getTile(this.map, this.pos.x, this.pos.y)!;
-    left.type = "closed";
-    left.letter = "";
-    if (this.lastKey in WORD_END) {
-      if (this.nextKey === " ") this.fillIn();
-    } else if (isBarrier(tile) && !(this.nextKey in WORD_END)) {
-      // A symbol is never filled in: the player still has to pick its obstacle.
-      landing.letter = this.nextKey;
+    this.write(tile, tile.letter === this.keyAt(tile.y) ? "correct" : "wrong");
+    const after = this.charAtRow[tile.y] + 1;
+    if (isBarrier(tile)) {
+      this.written.push({ char: this.text[after], kind: "auto" });
       landing.filled = true;
-      this.fillIn();
+    } else if (tile.letter in WORD_END && this.text[after] === " ") {
+      this.written.push({ char: " ", kind: "auto" });
     }
     this.pos = { x: landing.x, y: landing.y };
-    const finished = this.next >= this.text.length;
-    this.targets = finished ? [] : this.layTargets();
-    return finished;
+    return this.pos.y === this.map.finish.y;
   }
 
   fell({ tile }: Target): void {
@@ -122,96 +143,112 @@ export class ArticleCourse implements Course {
     this.write(tile, "extra");
   }
 
-  private fillIn(): void {
-    this.written.push({ char: this.text.charAt(this.next), kind: "auto" });
-    this.next++;
-  }
-
-  /** The key for the next character, "" at the end. */
-  private get nextKey(): string {
-    return this.text.charAt(this.next).toUpperCase();
+  /** The right key for a row. */
+  private keyAt(y: number): string {
+    return this.text.charAt(this.charAtRow[y]).toUpperCase();
   }
 
   /** Case follows the article, so the player never needs Shift. */
   private write(tile: FloorTile, kind: Written["kind"]): void {
-    const isCapital = /[A-Z]/.test(this.text.charAt(this.next));
+    const isCapital = /[A-Z]/.test(this.text.charAt(this.charAtRow[tile.y]));
     this.written.push({ char: isCapital ? tile.letter : tile.letter.toLowerCase(), kind });
   }
 
-  private layTargets(): Target[] {
-    return this.nextKey in WORD_END ? this.layWordEnd() : this.layLetters();
-  }
-
-  private layLetters(): Target[] {
-    this.layRows(this.pos.y + ROWS_AHEAD);
-    const targets = getTargets(this.map, this.pos);
-
-    // Holes only ever hold wrong letters. The second of a double letter goes on
-    // plain floor when there is any, since a ×2 would make it three taps in a row.
-    const safe = targets.filter((t) => t.tile.type !== "trap");
-    const plain = safe.filter((t) => !isBarrier(t.tile));
-    const right = this.pick(this.nextKey === this.lastKey && plain.length ? plain : safe);
-    right.tile.letter = this.nextKey;
-
-    // Wrong letters come from the article, so rare ones don't give themselves
-    // away, and never repeat the last key, so an extra tap can't move on.
-    const taken = new Set([this.nextKey, this.lastKey]);
-    for (const { tile } of targets) {
-      if (tile === right.tile) continue;
-      const isFree = (letter: string) => /[A-Z]/.test(letter) && !taken.has(letter);
-      const fromText = [...this.text.toUpperCase()].filter(isFree);
-      tile.letter = this.pick(fromText.length ? fromText : [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(isFree));
-      taken.add(tile.letter);
-    }
-    return targets;
-  }
-
-  /** The three obstacles side by side in the next row, with clear floor behind them. */
-  private layWordEnd(): Target[] {
-    const { map, pos } = this;
-    const y = pos.y + 1;
-    map.tiles.length = y * MAP_WIDTH; // the word ended here, so what was laid ahead goes
-    map.tiles.push(...floorRow(y), ...floorRow(y + 1));
-    map.length = y + 2;
-    this.layRows(pos.y + ROWS_AHEAD);
-
-    const firstLane = Math.min(Math.max(pos.x - 1, 0), MAP_WIDTH - WORD_END_KEYS.length);
-    const keys = shuffled(WORD_END_KEYS, this.rng);
-    const targets: Target[] = [];
-    for (const x of range(0, MAP_WIDTH)) {
-      const tile = getTile(map, x, y)!;
-      const key = keys[x - firstLane];
-      if (key === undefined) {
-        tile.type = "blocked";
+  private lay(rng: Rng): void {
+    this.addRow(-1);
+    for (let i = 0; i < this.text.length; i++) {
+      if (!(this.text[i] in WORD_END)) {
+        this.layLetters(i, rng);
         continue;
       }
-      tile.type = "special";
-      tile.obstacle = WORD_END[key];
-      tile.letter = key;
-      targets.push({ direction: "forward", tile, landing: getTile(map, x, y + 1)!, solid: key !== this.nextKey });
+      this.layWordEnd(i, rng);
+      this.addRow(-1);
+      if (this.text[i] !== " " && this.text[i + 1] === " ") i++; // filled in for the player
     }
-    return targets;
   }
 
-  /** Lay floor with obstacles up to row `last`. */
-  private layRows(last: number): void {
-    const { map, rng } = this;
-    while (map.length <= last) {
-      const y = map.length++;
-      map.tiles.push(...floorRow(y));
-      for (const x of shuffled(range(0, MAP_WIDTH), rng)) {
-        if (rng() < DENSITY) shuffled(KINDS, rng).some((kind) => tryPlace(map, x, y, kind, stretchEndsOpen));
+  private addRow(char: number): FloorTile[] {
+    const y = this.map.length++;
+    const row = range(0, MAP_WIDTH).map((x): FloorTile => ({ id: `${x},${y}`, x, y, letter: "", type: "normal" }));
+    this.map.tiles.push(...row);
+    this.charAtRow.push(char);
+    return row;
+  }
+
+  /**
+   * Put the right key and two wrong ones in a row. One wrong key also stands
+   * twice, so seeing a key twice gives nothing away. No key is ever within
+   * reach twice.
+   */
+  private fillKeys(row: FloorTile[], right: string, wrong: readonly string[], columns: readonly number[]): void {
+    const [low, high] = columns;
+    for (const tile of row) {
+      if (tile.x === low || tile.x === high) tile.letter = right;
+      else tile.letter = tile.x === 2 ? wrong[0] : wrong[1];
+    }
+  }
+
+  private layLetters(i: number, rng: Rng): void {
+    const row = this.addRow(i);
+    const { y } = row[0];
+    const below = range(0, MAP_WIDTH).map((x) => getTile(this.map, x, y - 1)!);
+    const right = this.keyAt(y);
+
+    // A ×2 jump lands on the letter it fills in, so that has to be the right one.
+    const landings = below.filter(isBarrier).map((t) => t.x);
+    const columns = pick(RIGHT_COLUMNS.filter((c) => landings.every((x) => (c as readonly number[]).includes(x))), rng);
+
+    // Wrong letters come from the article, so rare ones don't give themselves
+    // away, and never repeat a key just typed, so an extra tap can't move on.
+    const taken = new Set([right, ...[y - 1, y - 2].flatMap((r) => range(0, MAP_WIDTH).map((x) => getTile(this.map, x, r)?.letter))]);
+    const wrong: string[] = [];
+    for (let n = 0; n < 2; n++) {
+      const isFree = (letter: string) => /[A-Z]/.test(letter) && !taken.has(letter);
+      const fromText = [...this.text.toUpperCase()].filter(isFree);
+      const letter = pick(fromText.length ? fromText : [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(isFree), rng);
+      wrong.push(letter);
+      taken.add(letter);
+    }
+    this.fillKeys(row, right, wrong, columns);
+
+    const endsWord = this.text[i + 1] in WORD_END;
+    for (const tile of shuffled(row, rng)) {
+      const roll = rng();
+      const isRight = tile.letter === right;
+      if (!isRight && roll < HOLE_CHANCE) {
+        tile.type = "trap";
+      } else if (!isRight && roll < HOLE_CHANCE + BLOCK_CHANCE) {
+        tile.type = "blocked";
+        if (this.leavesChoice(row)) tile.letter = "";
+        else tile.type = "normal";
+      } else if (roll > 1 - BARRIER_CHANCE && !endsWord && !landings.includes(tile.x)) {
+        // Nothing is filled in for a symbol, so no barrier on a word's last letter.
+        const barriers = [...row.filter(isBarrier), tile].map((t) => t.x);
+        if (!RIGHT_COLUMNS.some((c) => barriers.every((x) => (c as readonly number[]).includes(x)))) continue;
+        tile.type = "special";
+        tile.obstacle = { type: "high_barrier", action: "jump", enabled: true };
       }
     }
   }
 
-  private pick<T>(items: readonly T[]): T {
-    return items[Math.floor(this.rng() * items.length)];
+  /** The three obstacles side by side over the whole row. */
+  private layWordEnd(i: number, rng: Rng): void {
+    const row = this.addRow(i);
+    const right = this.text[i];
+    const wrong = shuffled(WORD_END_KEYS.filter((key) => key !== right), rng);
+    this.fillKeys(row, right, wrong, pick(RIGHT_COLUMNS, rng));
+    for (const tile of row) {
+      tile.type = "special";
+      tile.obstacle = WORD_END[tile.letter];
+    }
+  }
+
+  /** From every column there are at least two keys to choose from. */
+  private leavesChoice(row: readonly FloorTile[]): boolean {
+    return row.every(({ x }) => row.filter((t) => Math.abs(t.x - x) <= 1 && t.type !== "blocked").length >= 2);
   }
 }
 
-/** Whether the first and last tile of every stretch of floor in a row lead forward. */
-function stretchEndsOpen(map: GameMap, y: number): boolean {
-  const isFloor = (x: number) => isWalkable(getTile(map, x, y));
-  return range(0, MAP_WIDTH).every((x) => !isFloor(x) || (isFloor(x - 1) && isFloor(x + 1)) || opensForward(map, x, y));
+function pick<T>(items: readonly T[], rng: Rng): T {
+  return items[Math.floor(rng() * items.length)];
 }

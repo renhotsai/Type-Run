@@ -104,12 +104,42 @@ describe("ArticleCourse", () => {
     }
   });
 
-  it("closes used floor, so nobody can step back", () => {
-    const s = playUntil((ts) => ts.find((t) => t.direction !== "forward" && t.tile.type === "normal"));
-    const { x, y } = s.game.player;
-    s.step(s.target);
-    expect(s.course.tiles.find((t) => t.x === x && t.y === y)!.type).toBe("closed");
-    expect(s.game.getTargets().some((t) => t.tile.x === x && t.tile.y === y)).toBe(false);
+  it("shows every letter ahead before the start, and none of them change during the run", () => {
+    const s = start(ARTICLES[0].text, 3);
+    const seen = new Map<string, string>();
+    while (!s.game.finished) {
+      for (const tile of s.course.tiles) {
+        const look = `${tile.type} ${tile.letter} ${tile.obstacle?.type}`;
+        expect(seen.get(tile.id) ?? look).toBe(look);
+        seen.set(tile.id, look);
+        const isFloor = s.course.tiles.filter((t) => t.y === tile.y).every((t) => t.letter === "");
+        if (!isFloor && tile.type !== "blocked") expect(tile.letter).not.toBe("");
+      }
+      // Far enough to fill the screen, or up to the finish line.
+      const last = Math.max(...s.course.tiles.map((t) => t.y));
+      expect(last).toBeGreaterThanOrEqual(Math.min(s.game.player.y + 7, s.course.rows - 1));
+      const targets = s.game.getTargets().filter((t) => t.tile.type !== "trap" && !t.solid);
+      s.step(targets[s.game.player.y % targets.length]);
+    }
+  });
+
+  it("gives nothing away by how often a key stands in a row", () => {
+    const { course } = start(ARTICLES[4].text, 9);
+    const row = [1, 2, 3, 4, 5].map((y) => course.tiles.filter((t) => t.y === y && t.letter).map((t) => t.letter));
+    const twice = row.map((r) => new Set(r.filter((k, i) => r.indexOf(k) !== i)).size);
+    expect(Math.max(...twice)).toBe(2);
+  });
+
+  it("every key goes one row forward: ahead left, straight or ahead right", () => {
+    const s = start();
+    while (!s.game.finished) {
+      const { x, y } = s.game.player;
+      for (const { tile } of s.game.getTargets()) {
+        expect(tile.y).toBe(y + 1);
+        expect(Math.abs(tile.x - x)).toBeLessThanOrEqual(1);
+      }
+      s.step(s.right());
+    }
   });
 
   it("a wrong letter moves on and stands in for the right one", () => {
@@ -135,8 +165,8 @@ describe("ArticleCourse", () => {
   it("puts the three obstacles side by side at a word's end; a wrong one throws the player back", () => {
     const s = playUntil((ts) => ts.find((t) => t.solid));
     const targets = s.game.getTargets();
-    expect(targets.map((t) => t.tile.letter).sort()).toEqual([" ", ",", "."]);
-    expect(new Set(targets.map((t) => t.tile.y)).size).toBe(1);
+    const row = s.course.tiles.filter((t) => t.y === targets[0].tile.y);
+    expect([...new Set(row.map((t) => t.letter))].sort()).toEqual([" ", ",", "."]);
     const pos = { ...s.game.player };
     expect(s.step(s.target).kind).toBe("bump");
     expect(s.game.player).toMatchObject({ x: pos.x, y: pos.y });
@@ -179,17 +209,12 @@ describe("ArticleCourse", () => {
     expect(s.game.player.y).toBe(s.target.tile.y + 1);
   });
 
-  it("a ×2 jump on a word's last letter leaves the symbol to the player", () => {
-    for (let seed = 0; seed < 200; seed++) {
-      const s = start("A.", seed);
-      const barrier = s.game.getTargets().find((t) => isBarrier(t.tile));
-      if (!barrier) continue;
-      s.step(barrier);
-      expect(s.course.written).toHaveLength(1);
-      expect(s.expected()).toBe(".");
-      return;
+  it("puts no ×2 barrier on a word's last letter, where there is no letter to fill in", () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const { course } = start("At a.", seed);
+      const rowsBeforeSymbol = course.tiles.filter((t) => t.obstacle && !isBarrier(t)).map((t) => t.y - 1);
+      expect(course.tiles.filter((t) => isBarrier(t) && rowsBeforeSymbol.includes(t.y))).toEqual([]);
     }
-    throw new Error("no barrier found");
   });
 
   it("counts accuracy over what was written, without what was filled in", () => {

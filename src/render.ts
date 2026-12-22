@@ -22,6 +22,8 @@ interface DrawnTile {
 }
 
 const ARROW: Record<Direction, string> = { left: "←", forward: "↑", right: "→" };
+/** For steps that also go a row forward. */
+const ARROW_AHEAD: Record<Direction, string> = { left: "↖", forward: "↑", right: "↗" };
 
 /**
  * DOM renderer. It only reads game state and never blocks input: moves are
@@ -120,7 +122,7 @@ export class Renderer {
     for (const t of this.game.getTargets()) {
       const el = this.tiles.get(t.tile.id)!.el;
       el.classList.add("target");
-      el.querySelector(".dir")!.textContent = ARROW[t.direction];
+      el.querySelector(".dir")!.textContent = (t.tile.y > player.y ? ARROW_AHEAD : ARROW)[t.direction];
       this.highlighted.push(el);
       if (t === this.game.pendingJump) {
         el.classList.add("armed");

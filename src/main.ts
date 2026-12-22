@@ -82,7 +82,7 @@ function openReading(article: Article): void {
 function startArticle(article: Article): void {
   const seed = randomSeed();
   const course = new ArticleCourse(article.text, seed);
-  $("help").textContent = "憑記憶打出文章，大小寫不用管。Esc 重看文章，從頭開始。";
+  $("help").textContent = "憑記憶打出文章，每一步往前一排：左前、正前或右前。Esc 重看文章，從頭開始。";
   startRun(new Game(course), seed, { article, course }, true);
 }
 

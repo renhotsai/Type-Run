@@ -17,7 +17,7 @@ const FINAL_DENSITY = 0.6;
 
 export type Rng = () => number;
 type ObstacleKind = "blocked" | "trap" | "barrier";
-export const KINDS: readonly ObstacleKind[] = ["blocked", "trap", "barrier"];
+const KINDS: readonly ObstacleKind[] = ["blocked", "trap", "barrier"];
 
 /**
  * Seed → map. The same seed always gives the same map, and shared links rely on
@@ -31,13 +31,11 @@ export function generateMap(seed: number): GameMap {
   return map;
 }
 
-export function floorRow(y: number): FloorTile[] {
-  return range(0, MAP_WIDTH).map((x) => ({ id: `${x},${y}`, x, y, letter: "", type: "normal" }));
-}
-
 function emptyMap(seed: number): GameMap {
   const tiles: FloorTile[] = [];
-  for (let y = 0; y < MAP_LENGTH; y++) tiles.push(...floorRow(y));
+  for (let y = 0; y < MAP_LENGTH; y++) {
+    for (let x = 0; x < MAP_WIDTH; x++) tiles.push({ id: `${x},${y}`, x, y, letter: "", type: "normal" });
+  }
   const start = { x: Math.floor(MAP_WIDTH / 2), y: 0 };
   return { seed, width: MAP_WIDTH, length: MAP_LENGTH, tiles, start, finish: { x: start.x, y: MAP_LENGTH - 1 } };
 }
@@ -78,14 +76,7 @@ function density(y: number): number {
   return from + ((to - from) * (y - WARM_UP_ROWS)) / (finalStart - 1 - WARM_UP_ROWS);
 }
 
-/** Put an obstacle on a floor tile unless it breaks the row below; `fits` can ask for more. */
-export function tryPlace(
-  map: GameMap,
-  x: number,
-  y: number,
-  kind: ObstacleKind,
-  fits: (map: GameMap, y: number) => boolean = () => true,
-): boolean {
+function tryPlace(map: GameMap, x: number, y: number, kind: ObstacleKind): boolean {
   const tile = getTile(map, x, y)!;
   const before = getTile(map, x, y - 1);
   if (isBarrier(before)) return false; // the jump lands here
@@ -96,7 +87,7 @@ export function tryPlace(
   } else {
     tile.type = kind;
   }
-  if (canLeaveRow(map, y - 1) && loneTiles(map, y) <= MAX_LONE_TILES && fits(map, y - 1)) return true;
+  if (canLeaveRow(map, y - 1) && loneTiles(map, y) <= MAX_LONE_TILES) return true;
   tile.type = "normal";
   delete tile.obstacle;
   return false;
@@ -108,18 +99,14 @@ function loneTiles(map: GameMap, y: number): number {
   return range(0, map.width).filter((x) => isFloor(x) && !isFloor(x - 1) && !isFloor(x + 1)).length;
 }
 
-/** A tile that can be passed, with one behind it that can be passed too. */
-export function opensForward(map: GameMap, x: number, y: number): boolean {
-  return [getTile(map, x, y), getTile(map, x, y + 1)].every((tile) => isWalkable(tile) || isBarrier(tile));
-}
-
 /** Enough columns lead forward, and no stretch of floor is a dead end. */
 function canLeaveRow(map: GameMap, y: number): boolean {
   let forwardColumns = 0;
   let stretchIsDeadEnd = false;
   for (let x = 0; x <= map.width; x++) {
     const tile = getTile(map, x, y);
-    const leadsForward = opensForward(map, x, y);
+    const next = getTile(map, x, y + 1);
+    const leadsForward = (isWalkable(tile) || isBarrier(tile)) && (isWalkable(next) || isBarrier(next));
     if (leadsForward) forwardColumns++;
     if (isWalkable(tile)) {
       const startsStretch = !isWalkable(getTile(map, x - 1, y));
