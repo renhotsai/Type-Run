@@ -171,11 +171,13 @@ const input = new LetterInput(
     expireJump(run); // a late second tap must show the failure before starting over
     present(run, run.game.handleLetter(letter));
   },
-  // Outside a run, keys such as Space belong to the buttons on screen.
+  // Outside a run, keys such as Space belong to the buttons on screen, and Space
+  // also does during a run when the player has tabbed to one.
   (letter) =>
     screen === "menu"
       ? /^[A-Z]$/.test(letter)
-      : !!run?.playable && !run.game.finished && run.game.course.keys.test(letter),
+      : !!run?.playable && !run.game.finished && run.game.course.keys.test(letter) &&
+        !(letter === " " && document.activeElement instanceof HTMLButtonElement),
 );
 input.attach(window);
 
