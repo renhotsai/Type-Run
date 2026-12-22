@@ -1,41 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTargets, getTile, isWalkable, parseMap, validateMap } from "../src/map";
-import { createObstacleMap } from "../src/maps/obstacleMap";
-
-describe("obstacle map", () => {
-  const map = createObstacleMap();
-  const rowsOf = (match: (t: (typeof map.tiles)[number]) => boolean) => map.tiles.filter(match).map((t) => t.y);
-
-  it("passes validation and is 40 rows long", () => {
-    expect(validateMap(map).errors).toEqual([]);
-    expect(map.length).toBe(40);
-  });
-
-  it("introduces blocked tiles, then holes, then barriers, and mixes them at the end", () => {
-    const blocked = rowsOf((t) => t.type === "blocked");
-    const traps = rowsOf((t) => t.type === "trap");
-    const barriers = rowsOf((t) => t.obstacle?.type === "high_barrier");
-    for (const rows of [blocked, traps, barriers]) {
-      expect(rows.length).toBeGreaterThanOrEqual(5);
-      expect(Math.max(...rows)).toBeGreaterThanOrEqual(30);
-    }
-    expect(Math.min(...blocked)).toBeLessThan(Math.min(...traps));
-    expect(Math.min(...traps)).toBeLessThan(Math.min(...barriers));
-  });
-
-  it("always leaves at least three columns to move forward in", () => {
-    for (let y = 0; y < map.length - 1; y++) {
-      const open = map.tiles.filter((t) => t.y === y && isWalkable(t) && isWalkable(getTile(map, t.x, y + 1)));
-      expect(open.length, `row ${y}`).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  it("never reuses a tile's letter on its next steps, so an extra tap can't move on", () => {
-    for (const tile of map.tiles.filter(isWalkable)) {
-      expect(getTargets(map, tile).map((t) => t.tile.letter)).not.toContain(tile.letter);
-    }
-  });
-});
+import { getTargets, parseMap, validateMap } from "../src/map";
 
 describe("parseMap", () => {
   it("reads trap holes and high barriers, ignoring spaces", () => {

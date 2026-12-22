@@ -30,6 +30,7 @@ export class Renderer {
     private lockBadge: HTMLElement,
   ) {
     const { map } = game;
+    track.replaceChildren(); // the previous run's map
     viewport.style.setProperty("--tile", `${TILE}px`);
     viewport.style.setProperty("--jump-window", `${JUMP_WINDOW_MS}ms`);
     viewport.style.width = `${map.width * STEP - GAP + 2 * GAP}px`;
