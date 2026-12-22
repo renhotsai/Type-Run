@@ -30,6 +30,8 @@ export class StartScreen {
   private floor!: HTMLElement;
   private runner!: HTMLElement;
   private leaving = false;
+  /** Typed while the runner was still on the way, meant for the next set of lanes. */
+  private typedAhead: string | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -51,7 +53,7 @@ export class StartScreen {
   showArticles(level: ArticleLevel): void {
     const { name, scenery } = LEVELS[level];
     this.show(
-      `${name}：打字母，選一篇文章。Esc 回到難度`,
+      `${name}：打字母，選一篇文章`,
       ARTICLES.filter((a) => a.level === level).map((article) => ({
         key: article.key,
         name: article.title,
@@ -60,16 +62,25 @@ export class StartScreen {
         pick: () => this.onArticle(article),
       })),
     );
+    const back = element("button", "secondary menu-back", "換難度（Esc）");
+    back.type = "button";
+    back.addEventListener("click", () => this.showLevels());
+    this.root.append(back);
   }
 
   /** A typed letter; letters without a lane do nothing. */
   type(letter: string): void {
+    if (this.leaving) {
+      this.typedAhead = letter;
+      return;
+    }
     const i = this.choices.findIndex((c) => c.key === letter);
     if (i >= 0) this.pick(i);
   }
 
   private show(hint: string, choices: Choice[]): void {
     this.leaving = false;
+    this.typedAhead = null;
     this.choices = choices;
     this.runner = element("div", "menu-runner");
     this.floor = element("div", "menu-floor", ...choices.map((c, i) => this.lane(c, i)), this.runner);
@@ -101,7 +112,10 @@ export class StartScreen {
     runner.style.transform = `translate(${x}px, ${y}px)`;
     window.setTimeout(() => {
       // Esc can have rebuilt the screen in the meantime.
-      if (this.floor === floor && !this.root.hidden) this.choices[i].pick();
+      if (this.floor !== floor || this.root.hidden) return;
+      const next = this.typedAhead;
+      this.choices[i].pick();
+      if (next && !this.root.hidden) this.type(next);
     }, RUN_UP_MS);
   }
 }

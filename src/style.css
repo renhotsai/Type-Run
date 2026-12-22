@@ -514,6 +514,7 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
   background: #a5f0e8;
   transform: translateZ(calc(var(--u) * 0.6));
 }
+.menu-back { position: absolute; z-index: 1; top: 20px; left: 20px; }
 .menu-hint {
   position: absolute;
   bottom: calc(var(--u) * 0.18);
