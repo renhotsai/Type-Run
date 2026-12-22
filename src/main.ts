@@ -92,7 +92,10 @@ mountCopyButton(
   copyMapButton,
   () => urlWithSeed(location.href, game.map.seed),
   { copied: "已複製連結", failed: "無法複製，請改複製網址列" },
-  (link) => history.replaceState(history.state, "", link),
+  (link) => {
+    // The failure can arrive late, after the player moved on to another map.
+    if (link === urlWithSeed(location.href, game.map.seed)) history.replaceState(history.state, "", link);
+  },
 );
 // Give up focus once used, so the next Enter starts a new map instead of copying again.
 copyMapButton.addEventListener("click", () => copyMapButton.blur());
