@@ -115,10 +115,10 @@ function showFinish({ game, writing }: Run): void {
   const s = game.stats;
   const seconds = (elapsedMs(game) / 1000).toFixed(2);
   if (writing) {
-    showResult(writing, seconds, `Crashes ${s.bumps} · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Typos ${s.misses}`);
+    showResult(writing, seconds, `Crashes ${s.bumps} · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Missed keys ${s.misses}`);
     return;
   }
-  $("finish-detail").textContent = `${seconds} s · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Typos ${s.misses}`;
+  $("finish-detail").textContent = `${seconds} s · Falls ${s.falls} · Failed jumps ${s.jumpFails} · Missed keys ${s.misses}`;
   finishEl.hidden = false;
 }
 
