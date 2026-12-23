@@ -104,6 +104,8 @@ let visit = 0;
 /** The visit that waits for a ticket. */
 let waiting = -1;
 
+const FETCHING = "Fetching a fresh map...";
+
 /** Take a ticket and start, waiting a moment when the server hasn't sent one yet. */
 async function startRanked(start: (ticket: Ticket | null) => void): Promise<void> {
   if (waiting === visit) return;
@@ -113,7 +115,7 @@ async function startRanked(start: (ticket: Ticket | null) => void): Promise<void
     waiting = here;
     run = null; // no typing on in the old run
     $("run").classList.remove("started"); // the message below must show
-    $("help").textContent = $("finish-hint").textContent = "Fetching a fresh map...";
+    $("help").textContent = $("finish-hint").textContent = FETCHING;
     await tickets.ready();
     if (here !== visit) return;
     waiting = -1;
@@ -358,7 +360,16 @@ const input = new LetterInput(
 input.attach(window);
 
 const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, openBoards, () => openMenu());
-const boards = new BoardsScreen($("boards"), (article) => (article ? openReading(article) : startScore()), () => openMenu());
+const boards = new BoardsScreen(
+  $("boards"),
+  (article) => {
+    if (article) return openReading(article);
+    startScore();
+    if (screen === "boards") boards.wait(FETCHING); // no ticket yet
+  },
+  () => void visit++,
+  () => openMenu(),
+);
 function openBoards(): void {
   show("boards");
   boards.open();
@@ -394,7 +405,7 @@ window.addEventListener("keydown", (e) => {
     if (onButton && e.key === "Enter") e.preventDefault();
     return;
   }
-  if (screen === "boards" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+  if (screen === "boards" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     boards.step(e.key === "ArrowLeft" ? -1 : 1);
   } else if (e.key === "Escape") {

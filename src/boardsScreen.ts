@@ -44,6 +44,8 @@ export class BoardsScreen {
   constructor(
     root: HTMLElement,
     private onRun: (article: Article | null) => void,
+    /** Another board is shown, so a run that was about to start is off. */
+    private onSwitch: () => void,
     onBack: () => void,
   ) {
     this.run.type = "button";
@@ -76,21 +78,28 @@ export class BoardsScreen {
     this.show(BOARDS[(BOARDS.indexOf(this.current) + by + BOARDS.length) % BOARDS.length]);
   }
 
+  /** Shown in place of the board while its run gets ready. */
+  wait(message: string): void {
+    this.turn++;
+    this.list.replaceChildren();
+    this.note.textContent = message;
+  }
+
   private showLevel(level: Level): void {
     this.show(BOARDS.find((board) => board.level === level)!);
   }
 
   private show(board: Board): void {
+    this.onSwitch();
     this.current = board;
     const turn = ++this.turn;
-    const focused = document.activeElement;
     // Replacing the tabs would drop the focus of someone who walks through them with Tab.
-    const place = [this.levels, this.boards].map((group) => [...group.children].indexOf(focused as Element));
+    const focused = [this.levels, this.boards].find((group) => group.contains(document.activeElement));
     this.levels.replaceChildren(...LEVELS.map(([level, key, name]) => this.tab(name, level === board.level, () => this.showLevel(level), key)));
     this.boards.replaceChildren(
       ...BOARDS.filter(({ level }) => level === board.level).map((other) => this.tab(other.name, other === board, () => this.show(other))),
     );
-    [this.levels, this.boards].forEach((group, i) => (group.children[place[i]] as HTMLElement | undefined)?.focus());
+    focused?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
 
     this.note.textContent = "Loading...";
     this.list.replaceChildren();
