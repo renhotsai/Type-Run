@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { RULES_VERSION, costOf, isBoard, replay } from "../src/replay.js";
 import type { KeyPress } from "../src/game.js";
-import { TICKET_LIFE_MS, TOP_SIZE, cleanName, type Entry, type Submission, type Ticket } from "../src/leaderboardTypes.js";
+import { PLAYER_HEADER, TICKET_LIFE_MS, TOP_SIZE, cleanName, type Entry, type Submission, type Ticket } from "../src/leaderboardTypes.js";
 
 export type Query = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
 
@@ -65,12 +65,13 @@ export class LeaderboardServer {
     return createHmac("sha256", this.secret).update(`ticket ${this.env} ${claim}`).digest("hex");
   }
 
-  /** GET /api/scores?board= */
+  /** GET /api/scores?board=, with the player to look for in a header. */
   async getScores(request: Request): Promise<Response> {
     const board = new URL(request.url).searchParams.get("board") ?? "";
     if (!isBoard(board)) return json({ error: "Unknown board" }, 400);
     await this.prepare();
-    return json(await this.top(board, null), 200);
+    const player = request.headers.get(PLAYER_HEADER) ?? "";
+    return json(await this.top(board, UUID.test(player) ? player : null), 200);
   }
 
   /** POST /api/scores: play the run again, and keep it when it is the player's best. */

@@ -162,7 +162,9 @@ export class Stage {
   /** The view opens up a little at speed, and enough to fit the roof in a narrow window. */
   private aim(): void {
     const { aspect } = this.camera;
-    const narrow = Math.max(1, this.shot.minAspect / aspect);
+    // Behind the keyboard notice of a phone it is only scenery, so it may be cut off there.
+    const most = document.documentElement.classList.contains("keyboard-locked") ? 2 : Infinity;
+    const narrow = Math.min(most, Math.max(1, this.shot.minAspect / aspect));
     const wide = Math.tan(((FOV + (this.calm ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
     this.camera.fov = (Math.atan(wide) * 360) / Math.PI;
     this.camera.updateProjectionMatrix();

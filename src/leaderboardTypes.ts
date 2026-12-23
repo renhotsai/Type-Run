@@ -25,6 +25,9 @@ export interface Submission {
   log: KeyPress[];
 }
 
+/** Says who is asking for a board. Not in the address, which ends up in logs. */
+export const PLAYER_HEADER = "X-Player";
+
 /** From getting a ticket to posting its run. */
 export const TICKET_LIFE_MS = 6 * 3_600_000;
 export const MAX_NAME_LENGTH = 12;

@@ -9,6 +9,7 @@
     <div class="stage" id="stage" aria-hidden="true"></div>
     <main id="app">
       <section class="menu" id="menu"></section>
+      <section class="screen" id="boards" aria-label="Leaderboards" hidden></section>
       <section class="screen" id="reading" hidden>
         <h2 id="reading-title"></h2>
         <p class="article-text" id="reading-text"></p>
@@ -90,10 +91,12 @@
       </section>
     </main>
     <div class="keyboard-gate" id="keyboard-gate" role="dialog" aria-modal="true" aria-labelledby="keyboard-gate-title" hidden>
-      <p class="keyboard-gate-icon" aria-hidden="true">⌨️</p>
-      <h2 id="keyboard-gate-title">Type Run needs a physical keyboard</h2>
-      <p>Connect a keyboard and press any key, or open this page on a computer.</p>
-      <button type="button" id="keyboard-gate-copy">Copy link</button>
+      <p class="menu-title" aria-hidden="true"><span><b>T</b><b>Y</b><b>P</b><b>E</b></span><span><b>R</b><b>U</b><b>N</b></span></p>
+      <div class="keyboard-gate-card">
+        <h2 id="keyboard-gate-title">Type Run needs a physical keyboard</h2>
+        <p>Connect a keyboard and press any key, or open this page on a computer.</p>
+        <button type="button" id="keyboard-gate-copy">Copy link</button>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

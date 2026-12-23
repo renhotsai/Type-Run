@@ -1,5 +1,6 @@
 import "./style.css";
 import { ArticleCourse } from "./articleCourse";
+import { BoardsScreen } from "./boardsScreen";
 import type { Article, ArticleLevel } from "./articles";
 import { renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
@@ -62,7 +63,7 @@ interface Run {
   shown: { mistakes: number; score: number; multiplier: number };
 }
 
-const SCREENS = ["menu", "reading", "run", "result"] as const;
+const SCREENS = ["menu", "boards", "reading", "run", "result"] as const;
 let screen: (typeof SCREENS)[number] = "menu";
 let run: Run | null = null;
 /** The article on the reading screen. */
@@ -103,6 +104,8 @@ let visit = 0;
 /** The visit that waits for a ticket. */
 let waiting = -1;
 
+const FETCHING = "Fetching a fresh map...";
+
 /** Take a ticket and start, waiting a moment when the server hasn't sent one yet. */
 async function startRanked(start: (ticket: Ticket | null) => void): Promise<void> {
   if (waiting === visit) return;
@@ -112,7 +115,7 @@ async function startRanked(start: (ticket: Ticket | null) => void): Promise<void
     waiting = here;
     run = null; // no typing on in the old run
     $("run").classList.remove("started"); // the message below must show
-    $("help").textContent = $("finish-hint").textContent = "Fetching a fresh map...";
+    $("help").textContent = $("finish-hint").textContent = FETCHING;
     await tickets.ready();
     if (here !== visit) return;
     waiting = -1;
@@ -340,6 +343,7 @@ function checkTime(run: Run): void {
 const input = new LetterInput(
   (letter) => {
     if (screen === "menu") startScreen.type(letter);
+    if (screen === "boards") boards.type(letter);
     if (!run) return;
     checkTime(run); // a late second tap must show the failure before starting over
     present(run, run.game.handleLetter(letter));
@@ -347,7 +351,7 @@ const input = new LetterInput(
   // Outside a run, keys such as Space belong to the buttons on screen, and Space
   // also does during a run when the player has tabbed to one.
   (letter) =>
-    screen === "menu"
+    screen === "menu" || screen === "boards"
       ? /^[A-Z]$/.test(letter)
       : !!run?.playable && run.game.course.keys.test(letter) &&
         !(document.activeElement instanceof HTMLInputElement) &&
@@ -355,7 +359,21 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
+const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, openBoards, () => openMenu());
+const boards = new BoardsScreen(
+  $("boards"),
+  (article) => {
+    if (article) return openReading(article);
+    startScore();
+    if (screen === "boards") boards.wait(FETCHING); // no ticket yet
+  },
+  () => void visit++,
+  () => openMenu(),
+);
+function openBoards(): void {
+  show("boards");
+  boards.open();
+}
 $("reading-start").addEventListener("click", () => {
   const article = reading;
   if (article) void startRanked((ticket) => startArticle(article, ticket));
@@ -387,10 +405,13 @@ window.addEventListener("keydown", (e) => {
     if (onButton && e.key === "Enter") e.preventDefault();
     return;
   }
-  if (e.key === "Escape") {
+  if (screen === "boards" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    boards.step(e.key === "ArrowLeft" ? -1 : 1);
+  } else if (e.key === "Escape") {
     e.preventDefault();
     if (screen === "run") restart();
-    else if (screen === "menu") openMenu();
+    else if (screen === "menu" || screen === "boards") openMenu();
     else openMenu(reading?.level);
   } else if (e.key === "Enter" && !onButton && !(e.target instanceof HTMLInputElement) && run?.game.finished) {
     e.preventDefault();

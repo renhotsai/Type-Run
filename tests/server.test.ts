@@ -4,7 +4,7 @@ import { LeaderboardServer } from "../server/leaderboard";
 import { ArticleCourse } from "../src/articleCourse";
 import { ARTICLES } from "../src/articles";
 import { Game } from "../src/game";
-import { cleanName, type Entry, type Ticket } from "../src/leaderboardTypes";
+import { PLAYER_HEADER, cleanName, type Entry, type Ticket } from "../src/leaderboardTypes";
 import { playThrough } from "./runner";
 
 const BOARD = "keys";
@@ -21,7 +21,8 @@ const logFor = (seed: number, msPerKey: number) => {
 };
 const post = (body: unknown, to = server) =>
   to.postScore(new Request("http://x/api/scores", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
-const top = async (board = BOARD, from = server) => from.getScores(new Request(`http://x/api/scores?board=${board}`));
+const top = async (board = BOARD, from = server, player?: string) =>
+  from.getScores(new Request(`http://x/api/scores?board=${board}`, { headers: player ? { [PLAYER_HEADER]: player } : {} }));
 
 async function play(player: string, name: string, msPerKey: number, to = server) {
   const { id, seed } = await ticket(to);
@@ -59,6 +60,15 @@ describe("leaderboard server", () => {
     const entries = (await (await play(crypto.randomUUID(), "Last", 500)).json()) as Entry[];
     expect(entries.map((e) => e.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
     expect(((await (await top()).json()) as Entry[]).length).toBe(10);
+  });
+
+  it("finds the player who asks for a board, and takes nothing else for one", async () => {
+    const player = crypto.randomUUID();
+    await play(player, "Ann", 100);
+    const yours = async (id: string) => ((await (await top(BOARD, server, id)).json()) as Entry[]).map((e) => e.you);
+    expect(await yours(player)).toEqual([true]);
+    expect(await yours(crypto.randomUUID())).toEqual([false]);
+    expect(await yours("' OR 1=1")).toEqual([false]);
   });
 
   it("takes a ticket once, and only one it gave out", async () => {

@@ -1,9 +1,9 @@
 import { ARTICLES, wordCount, type Article, type ArticleLevel } from "./articles";
 import { element } from "./dom";
-import { MenuScene, type Lane } from "./menuScene";
+import { MenuScene, type Lane, type Sign } from "./menuScene";
 import type { Stage } from "./stage";
 
-interface Choice extends Lane {
+interface Choice extends Sign {
   pick: () => void;
 }
 
@@ -38,6 +38,7 @@ export class StartScreen {
     private stage: () => Stage | null,
     private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
+    private onBoards: () => void,
     private onBack: () => void,
   ) {}
 
@@ -49,7 +50,7 @@ export class StartScreen {
     this.show("Hit a letter. Pick a lane. Run!", [
       { key: "E", name: "Easy", note: "Type what you see", scenery: "hole", pick: () => this.showEasyModes() },
       ...levels,
-    ]);
+    ], 0, { key: "L", name: "Leaderboard", note: "The top 10", pick: this.onBoards });
   }
 
   private showEasyModes(): void {
@@ -94,17 +95,21 @@ export class StartScreen {
     if (i >= 0) this.pick(i);
   }
 
-  /** `look` picks the color of the roof, so every menu is another house. */
-  private show(hint: string, choices: Choice[], look = 0): void {
+  /**
+   * `look` picks the color of the roof, so every menu is another house. `side` is a
+   * choice that is not a run, on a smaller sign next to the runner.
+   */
+  private show(hint: string, lanes: Array<Choice & Lane>, look = 0, side?: Choice): void {
     this.leaving = false;
     this.typedAhead = null;
+    const choices: Choice[] = side ? [...lanes, side] : lanes;
     this.choices = choices;
     this.lit = -1;
     const stage = this.stage();
-    this.scene = stage && new MenuScene(stage, choices, look);
+    this.scene = stage && new MenuScene(stage, lanes, look, side);
     this.buttons = choices.map((choice, i) => this.button(choice, i));
-    const lanes = element("div", stage ? "menu-lanes" : "menu-lanes plain", ...this.buttons);
-    this.root.replaceChildren(element("div", "menu-head", title(), element("p", "menu-hint", hint)), lanes);
+    const list = element("div", stage ? "menu-lanes" : "menu-lanes plain", ...this.buttons);
+    this.root.replaceChildren(element("div", "menu-head", title(), element("p", "menu-hint", hint)), list);
   }
 
   /** In 3D it is see-through and lies over its lane, which lights up on focus. */
