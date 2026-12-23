@@ -1,4 +1,5 @@
-import { TICKET_LIFE_MS, type Entry, type Submission, type Ticket } from "./leaderboardTypes";
+import { PLAYER_HEADER, TICKET_LIFE_MS, type Entry, type Submission, type Ticket } from "./leaderboardTypes";
+import { lastPlayerId } from "./player";
 
 const TIMEOUT_MS = 10_000;
 /** Don't start a run on a ticket with less than this left. */
@@ -21,7 +22,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function fetchTop(board: string): Promise<Entry[]> {
-  return call(`/api/scores?board=${encodeURIComponent(board)}`);
+  const player = lastPlayerId();
+  return call(`/api/scores?board=${encodeURIComponent(board)}`, { headers: player ? { [PLAYER_HEADER]: player } : {} });
 }
 
 export function postRun(run: Submission): Promise<Entry[]> {

@@ -164,30 +164,36 @@ body {
 .finish-overlay button { justify-self: center; margin: 12px 0; }
 .hint, .help { color: #8a93ab; font-size: 14px; }
 
+/* Over the roof, like the start screen; the runner waits below the board. */
 .keyboard-gate {
+  --u: min(11vw, 80px);
   position: fixed;
   inset: 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 32px 24px;
-  text-align: center;
-  background: var(--bg);
+  gap: calc(var(--u) * 0.7);
+  padding: max(24px, 9vh) 20px 24px;
+  overflow: auto;
 }
-.keyboard-gate[hidden] { display: none; }
 .keyboard-locked #app { display: none; }
-.keyboard-gate-icon { font-size: 56px; margin: 0; }
-.keyboard-gate h2 { margin: 0; font-size: 24px; max-width: 22ch; }
-.keyboard-gate p { margin: 0; color: #8a93ab; max-width: 32ch; line-height: 1.5; }
-.keyboard-gate button { margin-top: 8px; }
+.keyboard-gate-card {
+  width: min(420px, 100%);
+  padding: 24px 22px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.keyboard-gate h2 { margin: 0; font: 700 24px/1.25 Rubik, system-ui, sans-serif; text-wrap: balance; }
+.keyboard-gate-card p { margin: 0; color: var(--muted); line-height: 1.5; }
+.keyboard-gate button { margin-top: 6px; }
 
 [hidden] { display: none !important; }
 .screen { width: min(640px, calc(100vw - 48px)); padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
 /* The same boards as on the roof of the menu. */
-.screen, #result-board .leaderboard:not(:empty) {
+.screen, .keyboard-gate-card, #result-board .leaderboard:not(:empty) {
   --miss: #c2283f;
   --muted: #5a6382;
   --field: #fff;
@@ -234,6 +240,19 @@ body {
   .run-text { top: auto; bottom: 16px; width: min(270px, calc(100vw - 180px)); padding: 12px 16px; }
   .run-text p { font-size: 15px; }
 }
+
+/* All the leaderboards, from the start screen. */
+#boards h2 { text-align: center; }
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tab { padding: 8px 14px; border: 2px solid transparent; border-radius: 10px; background: #f0dfc4; color: #1d2b4f; font: 700 16px Rubik, system-ui, sans-serif; cursor: pointer; }
+.tab b { display: inline-block; min-width: 24px; margin-right: 4px; padding: 1px 5px; border-radius: 6px; background: #ffc93a; color: #2b1d00; }
+.tab:hover { border-color: #33406b; }
+.tab[aria-pressed="true"] { background: #33406b; color: #fff; }
+.tabs.small .tab { padding: 6px 12px; font-size: 14px; }
+/* As high as ten rows, so nothing jumps from board to board. */
+.boards-table { width: min(420px, 100%); min-height: 296px; margin: 0 auto; }
+.boards-table .board-note { margin-bottom: 8px; text-align: center; }
+#boards .actions { justify-content: center; }
 
 .leaderboard:empty { display: none; }
 .leaderboard { width: 100%; max-width: 100%; margin: 0 auto; text-align: left; }
@@ -337,7 +356,7 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
   gap: calc(var(--u) * 0.22);
   pointer-events: none;
 }
-.menu-title { margin: 0; display: flex; gap: calc(var(--u) * 0.45); }
+.menu-title { margin: 0; display: flex; flex: none; gap: calc(var(--u) * 0.45); }
 .menu-title span { display: flex; gap: calc(var(--u) * 0.07); }
 .menu-title b {
   width: var(--u);

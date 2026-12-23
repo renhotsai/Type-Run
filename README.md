@@ -80,11 +80,13 @@ In an article run:
 | `src/articles.ts` | The built-in articles |
 | `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |
 | `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the modes of Easy or the articles |
+| `src/menuScene.ts` | The roof behind the start screen: lanes, billboards and the runner who waits |
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/scoring.ts` | Points, combo multiplier, and what a mistake costs |
 | `src/replay.ts` | Plays the keys of a posted run again; what each board ranks by |
 | `src/leaderboard.ts` | The board on the finish screens and the form to post a run |
+| `src/boardsScreen.ts` | All the leaderboards, opened with L on the start screen |
 | `src/leaderboardApi.ts`, `src/leaderboardTypes.ts` | Calls to the server, tickets fetched ahead, and what is sent |
 | `src/player.ts` | Names and player ids kept in the browser |
 | `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |

@@ -27,6 +27,12 @@ export function lastName(): string {
   return load().last;
 }
 
+/** The id of the player who posted last, or null when nobody did yet. */
+export function lastPlayerId(): string | null {
+  const { last, ids } = load();
+  return ids[last] ?? null;
+}
+
 /** The id of the player with this name in this browser, and remember the name for next time. */
 export function playerId(name: string): string {
   const players = load();

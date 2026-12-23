@@ -119,17 +119,21 @@ export class Leaderboard {
 
   private showList(board: string, entries: readonly Entry[]): void {
     if (!entries.length && !this.note.textContent) this.note.textContent = "Nobody here yet. Be the first!";
-    this.list.replaceChildren(
-      // A player further down is told their place in the note.
-      ...entries.filter((entry) => entry.rank <= TOP_SIZE).map(({ rank, name, cost, you }) =>
-        element(
-          "li",
-          you ? "you" : "",
-          element("span", "board-rank", String(rank)),
-          element("span", "board-name", name),
-          element("span", "board-result", formatCost(board, cost)),
-        ),
+    this.list.replaceChildren(...boardRows(board, entries));
+  }
+}
+
+/** The top of a board. A player further down is told their place in a note. */
+export function boardRows(board: string, entries: readonly Entry[]): HTMLElement[] {
+  return entries
+    .filter((entry) => entry.rank <= TOP_SIZE)
+    .map(({ rank, name, cost, you }) =>
+      element(
+        "li",
+        you ? "you" : "",
+        element("span", "board-rank", String(rank)),
+        element("span", "board-name", name),
+        element("span", "board-result", formatCost(board, cost)),
       ),
     );
-  }
 }
