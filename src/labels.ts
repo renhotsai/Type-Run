@@ -78,16 +78,16 @@ export class Labels {
 
 function drawFloor(ctx: CanvasRenderingContext2D, { letter, mark, hole }: FloorLabel): void {
   const { fill, text } = LOOKS[mark];
-  ctx.fillStyle = hole && mark === "idle" ? "#e6e9f2" : fill;
-  ctx.beginPath();
-  ctx.roundRect(6, 6, WIDTH - 12, HEIGHT - 12, hole ? 10 : 34);
-  ctx.fill();
   if (hole) {
-    ctx.fillStyle = COLORS.pit;
-    ctx.fillRect(24, 28, WIDTH - 48, HEIGHT - 56);
+    // Only the letter: the hole itself is really there.
+    write(ctx, letter, WIDTH / 2, HEIGHT / 2 + 4, 112, mark === "target" ? COLORS.target : "#fff");
+    return;
   }
-  const color = hole ? (mark === "target" ? COLORS.target : "#fff") : text;
-  write(ctx, letter, WIDTH / 2, HEIGHT / 2 + 4, hole ? 104 : 146, color);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(6, 6, WIDTH - 12, HEIGHT - 12, 34);
+  ctx.fill();
+  write(ctx, letter, WIDTH / 2, HEIGHT / 2 + 4, 146, text);
 }
 
 function write(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string): void {

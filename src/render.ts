@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from "three";
 import type { Game, MoveResult } from "./game";
+import { holedRoof, shaft, shaftMaterial } from "./hole";
 import type { Mark } from "./labels";
 import { isBarrier } from "./map";
 import { Motion, type Spot } from "./motion";
@@ -17,6 +18,8 @@ const KEY_NAMES: Record<string, string> = { " ": "Space", ",": "Comma ,", ".": "
 const ROOF_DEPTH = 7;
 const roofGeometry = new BoxGeometry(1, ROOF_DEPTH, ROW).translate(0, -ROOF_DEPTH / 2, 0);
 const roofMaterials = COLORS.roofs.map((color) => new MeshStandardMaterial({ color, roughness: 0.9 }));
+const holedRoofGeometry = holedRoof(1.01, ROOF_DEPTH, ROW);
+const shaftGeometry = shaft();
 const labelGeometry = new PlaneGeometry(0.92, 0.92 * 1.28).rotateX(-Math.PI / 2);
 const cornerGeometry = new PlaneGeometry(0.42, 0.36).rotateX(-Math.PI / 2).translate(-0.23, 0.02, -0.4);
 const signGeometry = new PlaneGeometry(0.88, 0.316);
@@ -54,7 +57,6 @@ const coolerGeometry = build([
   ...[0.16, 0.29, 0.42].map((y) => box(0.6, 0.045, 0.02, "#8d95a8", 0, y, 0.43)),
 ]);
 
-const ROLL_MS = 460;
 const FALL_MS = 1500;
 const BUMP_MS = 380;
 /** How high the first half of a double jump goes, and how long it takes to come down without the second. */
@@ -84,7 +86,6 @@ export class Renderer {
   private phase = 0;
   private lean = 0;
   private turn = 0;
-  private rolledAt = -Infinity;
   private stuntProgress = 0;
   private hoppedAt = -Infinity;
   /** The height at which the current half of a double jump pushed off. */
@@ -187,10 +188,19 @@ export class Renderer {
   /** One piece for tiles next to each other, or a thin line would show between them. */
   private addFloor(row: readonly FloorTile[], group: Group, material: MeshStandardMaterial, stretch: number): void {
     const open = (tile?: FloorTile) => !tile || tile.type === "gap" || tile.obstacle?.type === "ditch";
+    const holed = (tile?: FloorTile) => tile?.type === "trap";
     for (let from = 0; from < row.length; from++) {
-      if (open(row[from])) continue;
+      if (holed(row[from])) {
+        const roof = new Mesh(holedRoofGeometry, material);
+        const inside = new Mesh(shaftGeometry, shaftMaterial);
+        roof.position.x = inside.position.x = from - 2;
+        roof.scale.x = inside.scale.x = (row[from].x + row[from].y) % 2 ? -1 : 1; // not all broken the same way
+        roof.receiveShadow = true;
+        group.add(roof, inside);
+      }
+      if (open(row[from]) || holed(row[from])) continue;
       let to = from;
-      while (!open(row[to + 1])) to++;
+      while (!open(row[to + 1]) && !holed(row[to + 1])) to++;
       const floor = new Mesh(roofGeometry, material);
       floor.scale.set(to - from + 1, 1, stretch);
       floor.position.x = (from + to) / 2 - 2;
@@ -266,7 +276,7 @@ export class Renderer {
       this.setBump({ at: now, prop: null });
     } else if (result.kind === "move") {
       const { x, y } = this.game.player;
-      // A run still climbing out of a hole or rolling just gets going.
+      // A run still climbing out of a hole just gets going.
       this.fall = null;
       this.setBump(null);
       const overDitch = this.tiles.get(`${x},${y - 1}`)?.tile.obstacle?.type === "ditch";
@@ -301,15 +311,10 @@ export class Renderer {
     this.last = now;
     const { motion, stage } = this;
     this.backFromHurdle();
-    const passed = motion.advance(dt);
-    for (const action of passed) {
+    for (const action of motion.advance(dt)) {
       this.stuntProgress = 0;
       this.hoppedAt = action === "hop" ? now : -Infinity;
       this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;
-    }
-    if (passed.includes("leap")) {
-      this.rolledAt = now;
-      stage.dust.burst(motion.position.x, motion.position.z + 0.3);
     }
     stage.dust.update(dt);
     const { x, z } = motion.position;
@@ -362,12 +367,10 @@ export class Renderer {
     const back = 0.32; // stand at the near side of the tile, clear of the letter ahead
     root.position.set(x, 0, z + back);
 
-    const rolled = (now - this.rolledAt) / ROLL_MS;
     const passing = motion.passing;
     if (this.fall) {
       height = this.moveInHole(now, dt, x, z + back);
     } else if (passing) {
-      this.rolledAt = -Infinity;
       const p = passing.progress;
       const run = running(this.phase, 0.6);
       if (passing.action === "slide") {
@@ -383,8 +386,11 @@ export class Renderer {
         runner.take(p < 0.08 ? run : p < 0.24 ? "reach" : p < 0.38 ? "pull" : p < 0.47 ? "vault" : p < 0.72 ? run : p < 0.88 ? "drop" : "land", dt, 20);
         if (this.touchesDown(p, 0.9)) this.stage.dust.burst(x, z + back);
       } else if (passing.action === "leap") {
-        height = 0.7 * 4 * p * (1 - p);
-        runner.take(p < 0.8 ? "leap" : "land", dt, 18);
+        // A long stride over the ditch; there is no room left on the other side for more than bent knees.
+        const t = Math.min(1, p / 0.72);
+        height = 0.75 * 4 * t * (1 - t);
+        runner.take(p < 0.6 ? "leap" : p < 0.9 ? "land" : run, dt, 20);
+        if (this.touchesDown(p, 0.72)) this.stage.dust.burst(x, z + back);
       } else if (passing.action === "hop") {
         height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
         runner.take("hurdle", dt, 20);
@@ -399,9 +405,6 @@ export class Renderer {
       }
       this.stuntProgress = p;
       this.phase += motion.speed * dt * 3.1;
-    } else if (rolled < 1) {
-      turn = smooth(rolled);
-      runner.take(rolled < 0.8 ? "roll" : running(this.phase, 0.5), dt, 30);
     } else if (motion.moving && motion.heading.z > 0) {
       runner.take("dizzy", dt); // backing off from a hurdle
     } else if (motion.moving) {

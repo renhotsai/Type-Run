@@ -35,7 +35,7 @@ const STUNTS: Partial<Record<Stunt, { seconds: number; way: ReadonlyArray<readon
   climb: { seconds: 0.9, way: [[0, 0], [0.2, 0.36], [0.46, 0.47], [0.74, 0.8], [0.9, 0.97], [1, 1]] },
   hop: { seconds: 0.3, way: [[0, 0], [1, 1]] },
   jump: { seconds: 0.62, way: [[0, 0], [0.7, 0.92], [1, 1]] },
-  leap: { seconds: 0.5, way: [[0, 0], [1, 1]] },
+  leap: { seconds: 0.66, way: [[0, 0], [0.72, 0.91], [1, 1]] },
 };
 /**
  * How much faster a move goes with this many units typed ahead: hardly for a step

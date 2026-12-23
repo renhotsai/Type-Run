@@ -74,8 +74,8 @@ body {
   color: #fff;
 }
 .tile::before, .tile::after { content: ""; position: absolute; }
-.tile.trap { background: #e6e9f2; }
-.tile.trap::before { inset: 10px; background: #141a33; }
+.tile.trap::before, .tile.trap::after { inset: 6px; background: #efe3d2; clip-path: polygon(4% 22%, 24% 2%, 42% 8%, 66% 0, 94% 16%, 90% 44%, 100% 68%, 82% 94%, 56% 90%, 40% 100%, 10% 88%, 0 60%, 8% 42%); }
+.tile.trap::after { background: linear-gradient(#5a4a5c, #141a33 60%); transform: translateY(5px) scale(0.94, 0.88); }
 .tile.blocked::before { inset: 16px 12px 8px; border-radius: 6px; background: repeating-linear-gradient(transparent 0 7px, #8d95a8 7px 10px) 50% 100% / 34px 20px no-repeat, #e9e4dc; box-shadow: 0 4px 0 #0003; }
 .tile.blocked::after { inset: 11px 20px auto; height: 18px; border-radius: 50%; background: #59637c; }
 .tile.ditch { background: linear-gradient(#a98ba6 0 24%, #75607a 24% 40%, #1d2b4f 40% 76%, #8a93b8 76%); }
