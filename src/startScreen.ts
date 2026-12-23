@@ -107,7 +107,7 @@ export class StartScreen {
     this.root.replaceChildren(element("div", "menu-head", title(), element("p", "menu-hint", hint)), lanes);
   }
 
-  /** In 3D it is see-through and lies over its lane. */
+  /** In 3D it is see-through and lies over its lane, which lights up on focus. */
   private button({ key, name, note }: Choice, i: number): HTMLElement {
     const button = element("button", "menu-choice", element("b", "", key), " ", element("span", "menu-name", name), " ", element("span", "", note));
     button.type = "button";
@@ -128,8 +128,13 @@ export class StartScreen {
     scene.frame(now);
     if (this.root.hidden) return;
     this.buttons.forEach((button, i) => {
-      const { left, top, width, height } = scene.area(i);
-      const place = `left:${Math.round(left)}px;top:${Math.round(top)}px;width:${Math.round(width)}px;height:${Math.round(height)}px`;
+      const corners = scene.outline(i);
+      const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      const px = (n: number) => `${Math.round(n)}px`;
+      // Cut to the lane, or it would lie over the ones next to it.
+      const shape = corners.map(({ x, y }) => `${px(x - left)} ${px(y - top)}`).join();
+      const place = `left:${px(left)};top:${px(top)};width:${px(Math.max(...xs) - left)};height:${px(Math.max(...ys) - top)};clip-path:polygon(${shape})`;
       if (button.dataset.place === place) return;
       button.dataset.place = place; // writing the style every frame would lay out the page again
       button.style.cssText = place;

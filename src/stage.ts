@@ -65,7 +65,7 @@ export class Stage {
   private sharpness = 2;
   /** Seconds per frame, averaged. */
   private pace = 1 / 60;
-  private calm = matchMedia("(prefers-reduced-motion: reduce)");
+  private reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
   /** Throws when the browser has no WebGL. */
   constructor(private host: HTMLElement) {
@@ -95,6 +95,11 @@ export class Stage {
 
     host.prepend(this.canvas);
     new ResizeObserver(() => (this.resized = true)).observe(host);
+  }
+
+  /** The visitor asked for less motion. */
+  get calm(): boolean {
+    return this.reduced.matches;
   }
 
   /**
@@ -158,7 +163,7 @@ export class Stage {
   private aim(): void {
     const { aspect } = this.camera;
     const narrow = Math.max(1, this.shot.minAspect / aspect);
-    const wide = Math.tan(((FOV + (this.calm.matches ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
+    const wide = Math.tan(((FOV + (this.calm ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
     this.camera.fov = (Math.atan(wide) * 360) / Math.PI;
     this.camera.updateProjectionMatrix();
   }

@@ -87,6 +87,7 @@ export class MenuScene {
     stage.dust.clear();
     stage.runner.take(standing(0), 1);
     this.motion.go({ x: 0, z: START }, "none"); // comes running in
+    if (stage.calm) this.motion.advance(10);
   }
 
   private laneX(i: number): number {
@@ -146,18 +147,20 @@ export class MenuScene {
     this.picked = lane;
     this.point(lane);
     this.motion.go({ x: this.laneX(lane), z: LETTERS + 0.1 }, "none");
+    if (this.stage.calm) this.motion.advance(10);
   }
 
-  /** The part of the picture that belongs to a lane, from its billboard down to its letter. */
-  area(lane: number): { left: number; top: number; width: number; height: number } {
+  /** The outline of a lane in the picture, in pixels: around its billboard and down around its letter. */
+  outline(lane: number): Array<{ x: number; y: number }> {
     const x = this.laneX(lane);
-    const half = this.spacing * 0.46;
-    const topLeft = this.stage.locate(x - half, BOARD_BOTTOM + BOARD_HEIGHT, BILLBOARDS);
-    const topRight = this.stage.locate(x + half, BOARD_BOTTOM + BOARD_HEIGHT, BILLBOARDS);
-    const nearLeft = this.stage.locate(x - half, 0, LETTERS + 0.65);
-    const nearRight = this.stage.locate(x + half, 0, LETTERS + 0.65);
-    const left = Math.max(topLeft.x, nearLeft.x);
-    return { left, top: topLeft.y, width: Math.min(topRight.x, nearRight.x) - left, height: nearLeft.y - topLeft.y };
+    const half = this.spacing / 2;
+    const side = (to: number) => [
+      this.stage.locate(x + to, BOARD_BOTTOM + BOARD_HEIGHT, BILLBOARDS),
+      this.stage.locate(x + to, BOARD_BOTTOM, BILLBOARDS),
+      this.stage.locate(x + to, 0, LETTERS - 0.65),
+      this.stage.locate(x + to, 0, LETTERS + 0.65),
+    ];
+    return [...side(-half), ...side(half).reverse()];
   }
 
   frame(now: number): void {

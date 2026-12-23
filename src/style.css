@@ -191,6 +191,7 @@ body {
   --miss: #c2283f;
   --muted: #5a6382;
   --field: #fff;
+  --current: #0b7d74;
   border: 8px solid #33406b;
   border-radius: 14px;
   background: #fff6e6;
@@ -268,7 +269,7 @@ body {
 .board-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board-result { font-variant-numeric: tabular-nums; }
 #finish-board { justify-self: center; width: 340px; margin-top: 12px; }
-@media (min-width: 1000px) {
+@media (min-width: 1080px) {
   /* The board stands beside the result, so the player doesn't have to scroll for it. */
   #result:has(.leaderboard:not(:empty)) { position: relative; left: -190px; }
   #result-board { position: absolute; top: 0; left: calc(100% + 32px); width: 360px; }
@@ -323,7 +324,7 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 }
 
 /* Start screen: the lanes with their billboards are in the 3D picture, the page adds the title. */
-.menu { position: fixed; inset: 0; overflow: hidden; }
+.menu { position: fixed; inset: 0; overflow: hidden auto; }
 .menu-head {
   --u: min(7vw, 11.5vh, 104px);
   position: absolute;
@@ -369,3 +370,5 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 .plain .menu-choice b { font: 700 44px Rubik, system-ui, sans-serif; }
 .plain .menu-name { font-weight: 700; font-size: 18px; }
 .menu-back { position: absolute; z-index: 1; top: 20px; left: 20px; background: var(--glass); }
+/* Below the title, which needs the whole width. */
+@media (max-width: 1000px) { .menu-back { top: auto; bottom: 20px; } }
