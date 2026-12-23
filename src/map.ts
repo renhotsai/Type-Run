@@ -13,6 +13,9 @@ const DIRECTIONS: ReadonlyArray<{ direction: Direction; dx: number; dy: number }
   { direction: "right", dx: 1, dy: 0 },
 ];
 
+/** How parseMap writes the obstacles above. */
+const SYMBOL_CELLS: Readonly<Record<string, string>> = { _: " ", "-": ",", "=": "." };
+
 /**
  * Parse a hand-written map. Rows are written top-to-bottom as they appear on
  * screen, so the LAST string is the start row (y = 0) and the FIRST string is
@@ -22,6 +25,7 @@ const DIRECTIONS: ReadonlyArray<{ direction: Direction; dx: number; dy: number }
  *   A2   high barrier with that letter (typed twice to jump)
  *   .    gap (missing floor)
  *   #    blocked tile
+ *   _ - =  ditch, low pipe, wall: the obstacles with a key of their own
  * Spaces are ignored, so columns can be lined up.
  */
 export function parseMap(rows: string[], start: Point, seed = 0): GameMap {
@@ -38,7 +42,10 @@ export function parseMap(rows: string[], start: Point, seed = 0): GameMap {
       const id = `${x},${y}`;
       if (cell === ".") tiles.push({ id, x, y, letter: "", type: "gap" });
       else if (cell === "#") tiles.push({ id, x, y, letter: "", type: "blocked" });
-      else if (/^[A-Z]$/.test(cell)) tiles.push({ id, x, y, letter, type: "normal" });
+      else if (cell in SYMBOL_CELLS) {
+        const key = SYMBOL_CELLS[cell];
+        tiles.push({ id, x, y, letter: key, type: "special", obstacle: SYMBOL_OBSTACLES[key] });
+      } else if (/^[A-Z]$/.test(cell)) tiles.push({ id, x, y, letter, type: "normal" });
       else if (/^[A-Z]o$/.test(cell)) tiles.push({ id, x, y, letter, type: "trap" });
       else if (/^[A-Z]2$/.test(cell)) {
         tiles.push({ id, x, y, letter, type: "special", obstacle: { type: "high_barrier", action: "jump", enabled: true } });

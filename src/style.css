@@ -88,6 +88,36 @@ body {
 .tile.high_barrier::after { inset: 30px 10px 8px; border: solid #c8452f; border-width: 0 5px; }
 .tile .taps { position: absolute; top: 3px; left: 7px; font: 700 18px Rubik, system-ui, sans-serif; }
 
+/* The tutorial shows one line at a time and nothing else. */
+.tip {
+  position: absolute;
+  z-index: 4;
+  top: 4vh;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(860px, calc(100vw - 32px));
+  margin: 0;
+  padding: 14px 28px;
+  border-radius: 18px;
+  background: var(--glass);
+  color: #fff;
+  font: 700 clamp(20px, 2.6vw, 32px)/1.35 Rubik, system-ui, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.tip kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  border-radius: 0.25em;
+  background: var(--target-bg);
+  color: var(--target-fg);
+  font: inherit;
+}
+.tutorial .hud, .tutorial .guide, .tutorial .help { display: none; }
+.tutorial .run-foot { width: auto; }
+
 /* Dims the view while the keyboard is locked. */
 .viewport::after {
   content: "";

@@ -169,7 +169,7 @@ export class Game {
       // logical position never changes.
       this.stats.falls++;
       this.player.combo = 0;
-      this.lockedUntil = at + TRAP_LOCK_MS;
+      this.lockedUntil = at + (this.course.trapLockMs ?? TRAP_LOCK_MS);
       this.course.fell(target);
       return { kind: "fall", tile };
     }
