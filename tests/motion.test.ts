@@ -57,13 +57,24 @@ describe("Motion", () => {
     expect(motion.passing).toBeNull();
   });
 
-  it("takes its time over an obstacle, also when a lot is typed ahead", () => {
+  it("takes its time over an obstacle, also with the next key typed", () => {
     const motion = new Motion({ x: 0, z: 0 });
-    motion.go({ x: 0, z: -2 }, "climb");
-    for (let i = 3; i <= 12; i++) motion.go({ x: 0, z: -i }, "none");
-    expect(run(motion, 0.35)).toEqual([]);
-    expect(motion.position.z).toBeLessThan(0);
+    motion.go({ x: 0, z: -2.3 }, "climb");
+    motion.go({ x: 0, z: -3.6 }, "none");
+    expect(run(motion, 0.5)).toEqual([]);
     expect(run(motion, 0.3)).toEqual(["climb"]);
+  });
+
+  it("stays close to very fast typing with an obstacle after every few letters", () => {
+    const motion = new Motion({ x: 0, z: 0 });
+    let z = 0;
+    for (let i = 1; i <= 200; i++) {
+      const action = i % 4 ? "none" : i % 8 ? "slide" : "climb";
+      z -= action === "none" ? 1.32 : 2.32;
+      motion.go({ x: 0, z }, action);
+      run(motion, 1 / 11);
+      expect(motion.position.z - z).toBeLessThan(6 * 1.32);
+    }
   });
 
   it("starts the second half of a double jump from its beginning", () => {

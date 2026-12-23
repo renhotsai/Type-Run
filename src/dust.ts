@@ -37,6 +37,11 @@ export class Dust {
     for (const side of [-1, -0.4, 0.4, 1]) this.puff(x + side * 0.16, z + 0.05, side * 1.1, y);
   }
 
+  clear(): void {
+    for (const puff of this.puffs) puff.age = LIFE;
+    this.update(0);
+  }
+
   update(dt: number): void {
     for (const puff of this.puffs) {
       puff.age += dt;

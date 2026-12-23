@@ -87,7 +87,7 @@ export class Renderer {
   private rolledAt = -Infinity;
   private stuntProgress = 0;
   private hoppedAt = -Infinity;
-  /** Where the second half of a double jump pushed off. */
+  /** The height at which the current half of a double jump pushed off. */
   private jumpFrom = 0;
   private dustDue = 0;
   private fall: { at: number; x: number; z: number } | null = null;
@@ -109,6 +109,7 @@ export class Renderer {
     const start = this.spot(x, y);
     this.motion = new Motion(start);
     stage.cut(start.x, start.z);
+    stage.dust.clear();
     stage.runner.turnOver(0);
     stage.runner.take(standing(0), 1);
   }
@@ -280,7 +281,6 @@ export class Renderer {
       this.motion.go(this.spot(result.tile.x, result.tile.y), "hop");
     } else if (result.kind === "jump-fail") {
       this.setBump({ at: now, prop: this.tiles.get(result.tile.id)?.prop ?? null });
-      this.motion.go(this.spot(this.game.player.x, this.game.player.y), "none"); // back to where the game is
       restartAnimation(this.viewport, "miss");
     }
   }
@@ -300,10 +300,12 @@ export class Renderer {
     const dt = Math.min(0.05, elapsed);
     this.last = now;
     const { motion, stage } = this;
+    this.backFromHurdle();
     const passed = motion.advance(dt);
-    if (passed.includes("hop")) {
-      this.hoppedAt = now;
-      this.jumpFrom = HOP_HEIGHT;
+    for (const action of passed) {
+      this.stuntProgress = 0;
+      this.hoppedAt = action === "hop" ? now : -Infinity;
+      this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;
     }
     if (passed.includes("leap")) {
       this.rolledAt = now;
@@ -321,6 +323,14 @@ export class Renderer {
     stage.render(elapsed);
   }
 
+  /** A jump can end without its second key: a wrong key, too late, or the end of the run. */
+  private backFromHurdle(): void {
+    if (this.game.pendingJump) return;
+    const { x, z } = this.spot(this.game.player.x, this.game.player.y);
+    const { target } = this.motion;
+    if (target.x !== x || target.z !== z) this.motion.go({ x, z }, "none");
+  }
+
   /** Whether this frame is the one where a stunt reaches the given moment. */
   private touchesDown(progress: number, moment: number): boolean {
     return progress >= moment && this.stuntProgress < moment;
@@ -334,9 +344,10 @@ export class Renderer {
 
   private fadePassed(z: number): void {
     for (const row of this.rows.values()) {
-      if (row.passed || row.z < z + row.depth / 2 + 0.34) continue;
-      row.passed = true;
-      for (const prop of row.props) prop.material = this.stage.faded;
+      const passed = row.z >= z + row.depth / 2 + 0.34;
+      if (row.passed === passed) continue;
+      row.passed = passed; // and back again after a failed jump
+      for (const prop of row.props) prop.material = passed ? this.stage.faded : this.stage.painted;
     }
   }
 
@@ -375,7 +386,7 @@ export class Renderer {
         height = 0.7 * 4 * p * (1 - p);
         runner.take(p < 0.8 ? "leap" : "land", dt, 18);
       } else if (passing.action === "hop") {
-        height = HOP_HEIGHT * Math.sin((Math.PI / 2) * p);
+        height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
         runner.take("hurdle", dt, 20);
       } else {
         // Push off again in the air, head over heels across the rail, and bend the knees on landing.

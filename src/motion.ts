@@ -37,9 +37,11 @@ const STUNTS: Partial<Record<Stunt, { seconds: number; way: ReadonlyArray<readon
   jump: { seconds: 0.62, way: [[0, 0], [0.7, 0.92], [1, 1]] },
   leap: { seconds: 0.5, way: [[0, 0], [1, 1]] },
 };
-/** Moves go faster when typing gets ahead, but never so fast that they can't be seen. */
-const STUNT_HURRY = 0.3;
-const MAX_STUNT_RATE = 2.2;
+/**
+ * How much faster a move goes with this many units typed ahead: hardly for a step
+ * or two, so it can be seen, and then steeply, so the runner never falls far behind.
+ */
+const stuntRate = (ahead: number) => 1 + 0.25 * ahead + 0.12 * ahead ** 2;
 
 /**
  * Where the runner is drawn. The game moves a whole step at once; this walks the
@@ -75,8 +77,13 @@ export class Motion {
     return leg && leg.action !== "none" ? { action: leg.action, progress: this.time } : null;
   }
 
+  /** Where the runner stands when everything is walked. */
+  get target(): Spot {
+    return this.legs.at(-1)?.to ?? this.spot;
+  }
+
   go(to: Spot, action: Stunt): void {
-    const from = this.legs.at(-1)?.to ?? this.spot;
+    const from = this.target;
     const length = Math.hypot(to.x - from.x, to.z - from.z);
     if (length) this.legs.push({ from, to, length, action });
   }
@@ -92,7 +99,7 @@ export class Motion {
     const ahead = this.legs.reduce((sum, { length }) => sum + length, -leg.length);
     const stunt = STUNTS[leg.action];
     if (stunt) {
-      this.time += (dt / stunt.seconds) * Math.min(MAX_STUNT_RATE, 1 + ahead * STUNT_HURRY);
+      this.time += (dt / stunt.seconds) * stuntRate(ahead);
       const before = this.done;
       this.done = this.time >= 1 ? leg.length : partAt(stunt.way, this.time) * leg.length;
       if (dt > 0) this.speed = (this.done - before) / dt;
