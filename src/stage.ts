@@ -15,6 +15,7 @@ import {
   type BufferGeometry,
 } from "three";
 import { mulberry32 } from "./generator";
+import { Dust } from "./dust";
 import { Labels } from "./labels";
 import { Runner } from "./runner";
 import { COLORS, box, build, cone, post, softBox, type Part } from "./shapes";
@@ -37,9 +38,12 @@ const MIN_ASPECT = 1.05;
 export class Stage {
   readonly scene = new Scene();
   readonly runner = new Runner();
+  readonly dust = new Dust();
   readonly labels: Labels;
   /** Shared by everything with colors in its geometry. */
   readonly painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  /** For what is already behind the runner, or it would cover the letters to type next. */
+  readonly faded = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0.22, depthWrite: false });
   readonly canvas: HTMLCanvasElement;
   private gl: WebGLRenderer;
   private camera = new PerspectiveCamera(FOV, 1, 0.1, 90);
@@ -64,7 +68,7 @@ export class Stage {
 
     this.scene.background = sky();
     this.scene.fog = new Fog(HAZE, 15, 48);
-    this.scene.add(new HemisphereLight("#dcecff", "#b98f86", 2.1), this.sun, this.sun.target, this.runner.root);
+    this.scene.add(new HemisphereLight("#dcecff", "#b98f86", 2.1), this.sun, this.sun.target, this.runner.root, this.dust.root);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 15, bottom: -13, far: 45 });
@@ -114,8 +118,8 @@ export class Stage {
   }
 
   follow(x: number, z: number, speed: number, dt: number): void {
-    // Exactly along with the runner going forward, softer to the side.
-    this.eye.z = z;
+    // Close behind going forward, so stops in a climb are soft, and slower to the side.
+    this.eye.z += (z - this.eye.z) * (1 - Math.exp(-16 * dt));
     this.eye.x += (x * 0.4 - this.eye.x) * (1 - Math.exp(-7 * dt));
     this.rush += (Math.min(1, speed / 14) - this.rush) * (1 - Math.exp(-4 * dt));
   }

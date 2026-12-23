@@ -56,4 +56,24 @@ describe("Motion", () => {
     expect(run(motion, 1)).toEqual(["slide"]);
     expect(motion.passing).toBeNull();
   });
+
+  it("takes its time over an obstacle, also when a lot is typed ahead", () => {
+    const motion = new Motion({ x: 0, z: 0 });
+    motion.go({ x: 0, z: -2 }, "climb");
+    for (let i = 3; i <= 12; i++) motion.go({ x: 0, z: -i }, "none");
+    expect(run(motion, 0.35)).toEqual([]);
+    expect(motion.position.z).toBeLessThan(0);
+    expect(run(motion, 0.3)).toEqual(["climb"]);
+  });
+
+  it("starts the second half of a double jump from its beginning", () => {
+    const motion = new Motion({ x: 0, z: 0 });
+    motion.go({ x: 0, z: -1 }, "hop");
+    motion.go({ x: 0, z: -2 }, "jump");
+    while (!motion.advance(1 / 60).includes("hop"));
+    expect(motion.passing).toEqual({ action: "jump", progress: 0 });
+    expect(motion.position).toEqual({ x: 0, z: -1 });
+    expect(run(motion, 1)).toEqual(["jump"]);
+    expect(motion.position).toEqual({ x: 0, z: -2 });
+  });
 });

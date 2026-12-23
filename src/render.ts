@@ -2,11 +2,14 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Buf
 import type { Game, MoveResult } from "./game";
 import type { Mark } from "./labels";
 import { isBarrier } from "./map";
-import { Motion } from "./motion";
+import { Motion, type Spot } from "./motion";
 import { running, sidestep, standing } from "./runner";
 import { COLORS, bar, box, build, post, softBox } from "./shapes";
 import { ROW, type Stage } from "./stage";
 import { MAP_WIDTH, type FloorTile, type ObstacleType } from "./types";
+
+/** Rows with pipes and platforms are shallow, so passing one is not much farther than a step. */
+const SHALLOW_ROW = 1;
 
 /** The key to press, written on the obstacles that have no letter. */
 const KEY_NAMES: Record<string, string> = { " ": "Space", ",": "Comma ,", ".": "Period ." };
@@ -20,7 +23,7 @@ const signGeometry = new PlaneGeometry(0.88, 0.316);
 const timerGeometry = new PlaneGeometry(0.84, 0.1).rotateX(-Math.PI / 2).translate(0.42, 0, 0); // shrinks to the left
 const timerMaterial = new MeshStandardMaterial({ color: "#fff", emissive: "#fff" });
 
-const WALL_HEIGHT = 0.85;
+const PLATFORM_HEIGHT = 0.55;
 const edges = build([-1, 1].map((side) => softBox(0.14, 0.24, ROW, COLORS.trim, side * 2.57, 0.08, 0)));
 const finishArch = build([
   ...[-1, 1].map((side) => post(0.08, 2.6, COLORS.trim, side * 2.57, 1.3, 0)),
@@ -39,7 +42,11 @@ const PROPS: Partial<Record<ObstacleType, BufferGeometry>> = {
     ...[-0.44, 0.44].map((x) => post(0.05, 0.82, COLORS.pipePost, x, 0.41, 0)),
     bar(0.13, 1, COLORS.pipe, 0, 0.86, 0),
   ]),
-  wall: build([box(1, WALL_HEIGHT, 0.46, COLORS.brick, 0, WALL_HEIGHT / 2, 0), box(1, 0.09, 0.56, COLORS.brickCap, 0, WALL_HEIGHT, 0)]),
+  // A platform as deep as its row, to run across.
+  wall: build([
+    box(1, PLATFORM_HEIGHT - 0.09, 0.92, COLORS.brick, 0, (PLATFORM_HEIGHT - 0.09) / 2, 0),
+    box(1, 0.09, 1, COLORS.brickCap, 0, PLATFORM_HEIGHT - 0.045, 0),
+  ]),
 };
 const coolerGeometry = build([
   softBox(0.86, 0.6, 0.84, COLORS.metal, 0, 0.3, 0),
@@ -50,6 +57,9 @@ const coolerGeometry = build([
 const ROLL_MS = 460;
 const FALL_MS = 1500;
 const BUMP_MS = 380;
+/** How high the first half of a double jump goes, and how long it takes to come down without the second. */
+const HOP_HEIGHT = 0.42;
+const DROP_MS = 260;
 
 interface DrawnTile {
   tile: FloorTile;
@@ -67,7 +77,7 @@ interface DrawnTile {
  */
 export class Renderer {
   private tiles = new Map<string, DrawnTile>();
-  private rows = new Map<number, { group: Group; roof: number }>();
+  private rows = new Map<number, { group: Group; roof: number; z: number; depth: number; props: Mesh[]; passed: boolean }>();
   private world: Group;
   private motion: Motion;
   private timer = new Mesh(timerGeometry, timerMaterial);
@@ -75,6 +85,11 @@ export class Renderer {
   private lean = 0;
   private turn = 0;
   private rolledAt = -Infinity;
+  private stuntProgress = 0;
+  private hoppedAt = -Infinity;
+  /** Where the second half of a double jump pushed off. */
+  private jumpFrom = 0;
+  private dustDue = 0;
   private fall: { at: number; x: number; z: number } | null = null;
   private bump: { at: number; prop: Mesh | null } | null = null;
   private jumpSince = 0;
@@ -90,11 +105,12 @@ export class Renderer {
     this.world = stage.course();
     this.world.add(this.timer);
     const { x, y } = game.player;
-    this.motion = new Motion(spot(x, y));
-    stage.cut(x - 2, -y * ROW);
+    this.sync(); // lays the rows, which have the positions
+    const start = this.spot(x, y);
+    this.motion = new Motion(start);
+    stage.cut(start.x, start.z);
     stage.runner.turnOver(0);
     stage.runner.take(standing(0), 1);
-    this.sync();
   }
 
   /** Match the drawn tiles to the course, which can add, drop and relabel them as the run goes. */
@@ -138,7 +154,7 @@ export class Renderer {
 
     this.timer.visible = !!pendingJump;
     if (pendingJump) {
-      const { x, z } = spot(pendingJump.tile.x, pendingJump.tile.y);
+      const { x, z } = this.spot(pendingJump.tile.x, pendingJump.tile.y);
       this.timer.position.set(x - 0.42, 0.04, z + 0.52);
     }
     this.syncLock();
@@ -147,28 +163,35 @@ export class Renderer {
   private addRow(row: readonly FloorTile[]): void {
     const { y } = row[0];
     const group = new Group();
-    group.position.z = -y * ROW;
     // Another house starts behind every row that is an obstacle from side to side.
     const before = this.rows.get(y - 1);
     const crossing = (tiles: readonly FloorTile[]) => tiles.every((t) => t.letter in KEY_NAMES);
     const roof = before ? before.roof + (crossing(row) ? 1 : 0) : 0;
-    this.rows.set(y, { group, roof });
-    this.addFloor(row, group, roofMaterials[roof % roofMaterials.length]);
+    const isGap = row.every((t) => t.obstacle?.type === "ditch");
+    const depth = crossing(row) && !isGap ? SHALLOW_ROW : ROW;
+    const z = before ? before.z - (before.depth + depth) / 2 : 0;
+    group.position.z = z;
+    this.rows.set(y, { group, roof, z, depth, props: [], passed: false });
+    this.addFloor(row, group, roofMaterials[roof % roofMaterials.length], depth / ROW);
     for (const tile of row) this.addTile(tile, group);
-    if (!row.every((t) => t.obstacle?.type === "ditch")) group.add(this.solid(edges));
+    if (!isGap) {
+      const edge = this.solid(edges);
+      edge.scale.z = depth / ROW;
+      group.add(edge);
+    }
     if (row.some((t) => this.game.course.isFinishLine(t))) group.add(this.solid(finishArch));
     this.world.add(group);
   }
 
   /** One piece for tiles next to each other, or a thin line would show between them. */
-  private addFloor(row: readonly FloorTile[], group: Group, material: MeshStandardMaterial): void {
+  private addFloor(row: readonly FloorTile[], group: Group, material: MeshStandardMaterial, stretch: number): void {
     const open = (tile?: FloorTile) => !tile || tile.type === "gap" || tile.obstacle?.type === "ditch";
     for (let from = 0; from < row.length; from++) {
       if (open(row[from])) continue;
       let to = from;
       while (!open(row[to + 1])) to++;
       const floor = new Mesh(roofGeometry, material);
-      floor.scale.x = to - from + 1;
+      floor.scale.set(to - from + 1, 1, stretch);
       floor.position.x = (from + to) / 2 - 2;
       floor.receiveShadow = true;
       group.add(floor);
@@ -192,7 +215,7 @@ export class Renderer {
         sign.position.set(0, -0.12, 0.2);
       } else {
         sign.rotation.x = -0.45;
-        sign.position.set(0, type === "wall" ? 0.5 : 0.88, type === "wall" ? 0.36 : 0.17);
+        sign.position.set(0, type === "wall" ? 0.27 : 0.88, type === "wall" ? 0.58 : 0.17);
       }
       sign.renderOrder = 2;
       group.add(sign);
@@ -213,6 +236,7 @@ export class Renderer {
     if (geometry) {
       prop = this.solid(geometry);
       group.add(prop);
+      this.rows.get(tile.y)!.props.push(prop);
     }
     this.tiles.set(tile.id, { tile, label, corner, sign, prop });
   }
@@ -245,15 +269,24 @@ export class Renderer {
       this.fall = null;
       this.setBump(null);
       const overDitch = this.tiles.get(`${x},${y - 1}`)?.tile.obstacle?.type === "ditch";
-      this.motion.go(spot(x, y), result.action === "jump" && overDitch ? "leap" : result.action);
+      this.motion.go(this.spot(x, y), result.action === "jump" && overDitch ? "leap" : result.action);
     } else if (result.kind === "fall") {
-      this.fall = { at: now, ...spot(result.tile.x, result.tile.y) };
+      this.fall = { at: now, ...this.spot(result.tile.x, result.tile.y) };
     } else if (result.kind === "jump-start") {
       this.jumpSince = now;
+      // A double jump: the first key goes up to the hurdle, the second over it, one tile each.
+      this.fall = null;
+      this.setBump(null);
+      this.motion.go(this.spot(result.tile.x, result.tile.y), "hop");
     } else if (result.kind === "jump-fail") {
       this.setBump({ at: now, prop: this.tiles.get(result.tile.id)?.prop ?? null });
+      this.motion.go(this.spot(this.game.player.x, this.game.player.y), "none"); // back to where the game is
       restartAnimation(this.viewport, "miss");
     }
+  }
+
+  private spot(x: number, y: number): Spot {
+    return { x: x - 2, z: this.rows.get(y)!.z };
   }
 
   private setBump(bump: Renderer["bump"]): void {
@@ -267,15 +300,44 @@ export class Renderer {
     const dt = Math.min(0.05, elapsed);
     this.last = now;
     const { motion, stage } = this;
-    if (motion.advance(dt).includes("leap")) this.rolledAt = now;
+    const passed = motion.advance(dt);
+    if (passed.includes("hop")) {
+      this.hoppedAt = now;
+      this.jumpFrom = HOP_HEIGHT;
+    }
+    if (passed.includes("leap")) {
+      this.rolledAt = now;
+      stage.dust.burst(motion.position.x, motion.position.z + 0.3);
+    }
+    stage.dust.update(dt);
     const { x, z } = motion.position;
     this.moveRunner(now, dt, x, z);
+    this.fadePassed(z);
     stage.follow(x, z, motion.speed, dt);
     if (this.timer.visible) {
       this.timer.scale.x = Math.max(0.001, 1 - (now - this.jumpSince) / this.game.course.jumpWindowMs);
     }
     this.syncLock();
     stage.render(elapsed);
+  }
+
+  /** Whether this frame is the one where a stunt reaches the given moment. */
+  private touchesDown(progress: number, moment: number): boolean {
+    return progress >= moment && this.stuntProgress < moment;
+  }
+
+  /** Dust along the way, at the same rate on every screen. */
+  private kickUp(x: number, z: number, dt: number, perSecond: number): void {
+    this.dustDue += dt * perSecond;
+    for (; this.dustDue >= 1; this.dustDue--) this.stage.dust.puff(x + (Math.random() - 0.5) * 0.3, z);
+  }
+
+  private fadePassed(z: number): void {
+    for (const row of this.rows.values()) {
+      if (row.passed || row.z < z + row.depth / 2 + 0.34) continue;
+      row.passed = true;
+      for (const prop of row.props) prop.material = this.stage.faded;
+    }
   }
 
   private moveRunner(now: number, dt: number, x: number, z: number): void {
@@ -296,19 +358,41 @@ export class Renderer {
     } else if (passing) {
       this.rolledAt = -Infinity;
       const p = passing.progress;
+      const run = running(this.phase, 0.6);
       if (passing.action === "slide") {
-        runner.take(p > 0.08 && p < 0.82 ? "slide" : running(this.phase, 1), dt, 26);
+        // Down on one side, along the roof under the pipe, and up again.
+        runner.take(p < 0.14 ? run : p < 0.7 ? "slide" : p < 0.9 ? "rise" : run, dt, 18);
+        if (p > 0.2 && p < 0.72) this.kickUp(x, z + back + 0.1, dt, 30);
       } else if (passing.action === "climb") {
-        height = WALL_HEIGHT * Math.min(1, smooth(p / 0.36), smooth((1 - p) / 0.3));
-        runner.take(p < 0.3 ? "reach" : p < 0.7 ? "climb" : "leap", dt, 26);
+        // Jump up and grab the edge, pull up, run across, jump down.
+        const grab = 0.2 * smooth((p - 0.1) / 0.1);
+        const pull = (PLATFORM_HEIGHT - 0.2) * smooth((p - 0.24) / 0.2);
+        const off = Math.max(0, (p - 0.72) / 0.18);
+        height = Math.max(0, (grab + pull) * (1 - off * off) + 0.5 * off * Math.max(0, 1 - off));
+        runner.take(p < 0.08 ? run : p < 0.24 ? "reach" : p < 0.38 ? "pull" : p < 0.47 ? "vault" : p < 0.72 ? run : p < 0.88 ? "drop" : "land", dt, 20);
+        if (this.touchesDown(p, 0.9)) this.stage.dust.burst(x, z + back);
+      } else if (passing.action === "leap") {
+        height = 0.7 * 4 * p * (1 - p);
+        runner.take(p < 0.8 ? "leap" : "land", dt, 18);
+      } else if (passing.action === "hop") {
+        height = HOP_HEIGHT * Math.sin((Math.PI / 2) * p);
+        runner.take("hurdle", dt, 20);
       } else {
-        const leaps = passing.action === "leap";
-        height = (leaps ? 0.85 : 0.75) * 4 * p * (1 - p);
-        runner.take(leaps ? "leap" : "hurdle", dt, 26);
+        // Push off again in the air, head over heels across the rail, and bend the knees on landing.
+        const t = Math.min(1, p / 0.72);
+        height = this.jumpFrom * (1 - t) + 0.68 * 4 * t * (1 - t);
+        turn = smooth((p - 0.06) / 0.58);
+        runner.take(p < 0.56 ? "roll" : p < 0.9 ? "land" : run, dt, 24);
+        if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, this.jumpFrom);
+        if (this.touchesDown(p, 0.72)) this.stage.dust.burst(x, z + back);
       }
+      this.stuntProgress = p;
+      this.phase += motion.speed * dt * 3.1;
     } else if (rolled < 1) {
       turn = smooth(rolled);
       runner.take(rolled < 0.8 ? "roll" : running(this.phase, 0.5), dt, 30);
+    } else if (motion.moving && motion.heading.z > 0) {
+      runner.take("dizzy", dt); // backing off from a hurdle
     } else if (motion.moving) {
       const sideways = motion.heading.x;
       this.phase += motion.speed * dt * 3.1;
@@ -335,6 +419,13 @@ export class Renderer {
       runner.take(standing(now / 1000), dt, 12);
     }
 
+    if (!passing && !this.fall) {
+      // The second key can still come on the way down.
+      const down = (now - this.hoppedAt) / DROP_MS;
+      if (down < 1) height = HOP_HEIGHT * (1 - down * down);
+      this.jumpFrom = height;
+    }
+
     const ease = 1 - Math.exp(-16 * dt);
     this.lean += (lean - this.lean) * ease;
     this.turn += (yaw - this.turn) * ease;
@@ -353,15 +444,11 @@ export class Renderer {
     const over = t < 0.6 ? smooth(t / 0.14) : 1 - smooth((t - 0.75) / 0.25);
     runner.root.position.x = x + (hole.x - x) * over;
     runner.root.position.z = z + (hole.z + 0.1 - z) * over;
-    runner.take(t < 0.6 ? "fall" : t < 0.8 ? "reach" : "climb", dt, 14);
+    runner.take(t < 0.6 ? "fall" : t < 0.8 ? "reach" : "land", dt, 14);
     if (t < 0.14) return 0.2 * Math.sin((Math.PI * t) / 0.14);
     if (t < 0.6) return Math.max(-2, -40 * (t - 0.14) ** 2);
     return -1.3 * (1 - smooth((t - 0.6) / 0.25));
   }
-}
-
-function spot(x: number, y: number): { x: number; z: number } {
-  return { x: x - 2, z: -y * ROW };
 }
 
 function smooth(t: number): number {

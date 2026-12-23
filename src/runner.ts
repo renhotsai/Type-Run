@@ -36,11 +36,18 @@ const pose = (changes: Partial<Pose>): Pose => ({ ...STAND, ...changes });
 
 const POSES = {
   ready: pose({ hip: 0.46, torso: -0.55, legL: 0.95, kneeL: -1.3, legR: 0.35, kneeR: -1.2, armL: -0.9, armR: -0.9, elbowL: 0.5, elbowR: 0.5 }),
-  leap: pose({ torso: -0.3, legL: 1.35, kneeL: -0.5, legR: -0.8, kneeR: -0.55, armL: -0.9, armR: 1.9, outL: 0.7, outR: 0.4 }),
-  hurdle: pose({ torso: -0.75, head: 0.4, legL: 1.65, kneeL: -0.25, legR: 0.35, kneeR: -1.9, spreadR: 0.95, armL: -0.7, armR: 1.5, outL: 0.5 }),
+  leap: pose({ torso: -0.3, legL: 1.05, kneeL: -0.7, legR: -0.4, kneeR: -0.7, armL: -0.6, armR: 1.3, outL: 0.5, outR: 0.3 }),
+  hurdle: pose({ torso: -0.5, head: 0.3, legL: 1.3, kneeL: -0.75, legR: 0.25, kneeR: -1.6, spreadR: 0.6, armL: -0.6, armR: 1.1, outL: 0.4 }),
   slide: pose({ hip: 0.2, tilt: 0.95, torso: 0.1, head: -0.6, legL: 0.5, kneeL: -0.1, legR: 1.15, kneeR: -1.5, armL: -0.9, outL: 0.7, armR: 1, elbowR: 0.6 }),
   roll: pose({ hip: 0.34, torso: -0.85, head: -0.6, legL: 2, kneeL: -2.3, legR: 1.9, kneeR: -2.3, armL: 1.6, armR: 1.6, elbowL: 1.3, elbowR: 1.3 }),
-  climb: pose({ hip: 0.5, torso: -0.7, legL: 1.7, kneeL: -1.9, legR: 0.3, kneeR: -1.2, armL: 1.1, armR: 1.1, elbowL: 0.1, elbowR: 0.1 }),
+  /** Hands on the wall, legs tucked up beside them. */
+  vault: pose({ torso: -0.75, head: 0.4, legL: 1.35, kneeL: -1.7, legR: 1.1, kneeR: -1.7, armL: 0.7, armR: 0.7, elbowL: 0.1, elbowR: 0.1 }),
+  /** Hanging from the edge, one knee up, about to get on top. */
+  pull: pose({ torso: -0.15, head: 0.35, legL: 1.5, kneeL: -1.9, legR: 0.15, kneeR: -0.7, armL: 2.2, armR: 2.2, elbowL: 0.9, elbowR: 0.9 }),
+  drop: pose({ torso: -0.15, legL: 0.6, kneeL: -0.8, legR: 0.2, kneeR: -0.6, armL: 0.7, armR: 0.7, outL: 1, outR: 1 }),
+  /** Getting up from a slide with a hand on the floor. */
+  rise: pose({ hip: 0.36, tilt: 0.1, torso: -0.5, legL: 1.35, kneeL: -1.6, legR: 0.1, kneeR: -1.7, armL: -0.7, elbowL: 0.1, outL: 0.5, armR: 0.8, elbowR: 1.2 }),
+  land: pose({ hip: 0.5, torso: -0.35, legL: 0.75, kneeL: -0.9, legR: 0, kneeR: -0.7, armL: -0.3, armR: 0.6, outL: 0.35, outR: 0.35 }),
   reach: pose({ torso: -0.1, legL: 1.2, kneeL: -1.5, legR: -0.2, armL: 2.7, armR: 2.7, elbowL: 0.1, elbowR: 0.1 }),
   fall: pose({ torso: 0.1, legL: 0.6, kneeL: -0.8, legR: -0.3, kneeR: -0.9, armL: 2.8, armR: 2.6, outL: 0.6, outR: 0.6 }),
   dizzy: pose({ hip: 0.5, torso: -0.6, head: -0.3, legL: 0.6, kneeL: -0.9, legR: 0.3, kneeR: -0.8, armL: 0.6, armR: 0.6, elbowL: 0.3, elbowR: 0.3 }),
