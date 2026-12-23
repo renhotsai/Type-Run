@@ -363,7 +363,7 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 }
 .menu-choice { border: 0; cursor: pointer; }
 .menu-lanes:not(.plain) .menu-choice { position: absolute; padding: 0; border-radius: 16px; background: none; color: transparent; font-size: 1px; overflow: hidden; }
-.menu-choice:focus-visible { outline-color: #fff; }
+.plain .menu-choice:focus-visible { outline-color: #1d2b4f; }
 /* Without 3D graphics. */
 .menu-lanes.plain { position: absolute; inset: 40% 24px auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .plain .menu-choice { width: 190px; padding: 16px; display: grid; gap: 4px; border-radius: 14px; background: #fff6e6; color: #1d2b4f; font: 500 15px system-ui, sans-serif; }
@@ -371,4 +371,4 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 .plain .menu-name { font-weight: 700; font-size: 18px; }
 .menu-back { position: absolute; z-index: 1; top: 20px; left: 20px; background: var(--glass); }
 /* Below the title, which needs the whole width. */
-@media (max-width: 1000px) { .menu-back { top: auto; bottom: 20px; } }
+@media (max-width: 1000px) { .menu-back { top: auto; bottom: 20px; } .plain ~ .menu-back { top: 27%; bottom: auto; } }

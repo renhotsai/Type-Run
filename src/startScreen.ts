@@ -113,7 +113,7 @@ export class StartScreen {
     button.type = "button";
     button.addEventListener("click", () => this.pick(i));
     for (const type of ["pointerenter", "focus"]) button.addEventListener(type, () => this.light(i));
-    for (const type of ["pointerleave", "blur"]) button.addEventListener(type, () => this.light(-1));
+    for (const type of ["pointerleave", "blur"]) button.addEventListener(type, () => this.light(this.buttons.findIndex((b) => b.matches(":focus-visible")))); // or -1
     return button;
   }
 
