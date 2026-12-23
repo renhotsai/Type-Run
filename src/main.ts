@@ -16,6 +16,7 @@ import { Renderer, restartAnimation } from "./render";
 import { SCORE_BOARD, costOf } from "./replay";
 import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
+import { Stage } from "./stage";
 import { StartScreen, type EasyMode } from "./startScreen";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -31,6 +32,20 @@ const stat = {
   falls: $("stat-falls"),
 };
 const finishEl = $("finish");
+
+/** The city behind every screen, or null when the browser can't draw 3D. */
+const stage = makeStage();
+/** What the city shows: the menu, or the last run. */
+let view: { frame(now: number): void } | null = null;
+
+function makeStage(): Stage | null {
+  try {
+    return new Stage($("stage"));
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
 
 interface Run {
   game: Game;
@@ -75,6 +90,7 @@ function openMenu(level?: ArticleLevel): void {
   show("menu");
   if (level) startScreen.showArticles(level);
   else startScreen.showLevels();
+  view = startScreen;
 }
 
 /** The address must stop pointing at a shared map once the player leaves it. */
@@ -95,6 +111,7 @@ async function startRanked(start: (ticket: Ticket | null) => void): Promise<void
     const here = visit;
     waiting = here;
     run = null; // no typing on in the old run
+    $("run").classList.remove("started"); // the message below must show
     $("help").textContent = $("finish-hint").textContent = "Fetching a fresh map...";
     await tickets.ready();
     if (here !== visit) return;
@@ -172,7 +189,13 @@ function startRun(
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";
   show("run");
-  run = { game, renderer: new Renderer(game, $("viewport"), $("track"), $("lock")), seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
+  if (!stage) {
+    $("help").textContent = "Type Run needs 3D graphics (WebGL), and this browser has them turned off.";
+    return;
+  }
+  const renderer = new Renderer(game, stage, $("viewport"), $("lock"));
+  view = renderer;
+  run = { game, renderer, seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
   updateHud(run);
 }
 
@@ -180,6 +203,7 @@ const percent = (share: number) => `${Math.floor(share * 100)}%`; // rounded dow
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function updateHud({ game, mode, writing }: Run): void {
+  $("run").classList.toggle("started", game.stats.startedAt !== null && !game.finished);
   if (mode === "score") {
     // Rounded up, so 0.0 only shows when time is really up.
     stat.time.textContent = (Math.ceil(Math.max(0, SCORE_RUN_MS - game.elapsedMs) / 100) / 10).toFixed(1);
@@ -331,7 +355,7 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
+const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
 $("reading-start").addEventListener("click", () => {
   const article = reading;
   if (article) void startRanked((ticket) => startArticle(article, ticket));
@@ -375,12 +399,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-function tick(): void {
+function tick(now: number): void {
   if (run) {
     checkTime(run);
-    run.renderer.syncLock();
     if (run.game.stats.startedAt !== null && !run.game.finished) updateHud(run);
   }
+  view?.frame(now);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

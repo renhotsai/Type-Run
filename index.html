@@ -6,6 +6,7 @@
     <title>TYPE RUN</title>
   </head>
   <body>
+    <div class="stage" id="stage" aria-hidden="true"></div>
     <main id="app">
       <section class="menu" id="menu"></section>
       <section class="screen" id="reading" hidden>
@@ -37,7 +38,6 @@
             <p id="run-text-body"></p>
           </aside>
           <section class="viewport" id="viewport" aria-label="Map">
-            <div class="track" id="track"></div>
             <p class="lock-badge" id="lock" hidden></p>
             <p class="pop" id="pop" aria-hidden="true"></p>
             <div class="finish-overlay" id="finish" hidden>
@@ -54,12 +54,12 @@
             <h2 id="guide-title">How to survive</h2>
             <p class="note" id="guide-note"></p>
             <ul>
-              <li><span class="tile special ditch"></span><span><b>Ditch: press Space</b> and leap over it</span></li>
-              <li><span class="tile special low_barrier"></span><span><b>Low bar: press comma ,</b> and slide under</span></li>
+              <li><span class="tile special ditch"></span><span><b>Gap: press Space</b> and leap to the next roof</span></li>
+              <li><span class="tile special low_barrier"></span><span><b>Low pipe: press comma ,</b> and slide under</span></li>
               <li><span class="tile special wall"></span><span><b>Wall: press period .</b> and climb over</span></li>
               <li><span class="tile special high_barrier"><span class="taps" id="guide-hurdle-mark"></span></span><span><b id="guide-hurdle"></b> You land one tile past it</span></li>
               <li><span class="tile trap"></span><span><b>Hole: don't step in it!</b> Your keyboard freezes for 3 seconds</span></li>
-              <li><span class="tile blocked"></span><span><b>Red stripes: no entry.</b> Go around</span></li>
+              <li><span class="tile blocked"></span><span><b>Air conditioner: no way through.</b> Go around</span></li>
             </ul>
           </aside>
         </div>
