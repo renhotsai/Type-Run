@@ -290,7 +290,7 @@ export class Renderer {
     this.backFromHurdle();
     for (const action of motion.advance(dt)) {
       // A quick move can end before a frame shows its landing.
-      if (this.stuntProgress < (LANDINGS[action] ?? 0)) this.land(motion.position.x, motion.position.z + 0.32);
+      if (!this.fall && this.stuntProgress < (LANDINGS[action] ?? 0)) this.land(motion.position.x, motion.position.z + 0.32);
       this.stuntProgress = 0;
       this.hoppedAt = action === "hop" ? now : -Infinity;
       this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;

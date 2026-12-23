@@ -34,16 +34,14 @@ function startMusic(): void {
     player.addEventListener("play", () => {
       if (!settings.music || document.hidden) player.pause();
     });
+    // A player that failed never tries again, also halfway through, so the next one is new.
+    player.addEventListener("error", () => {
+      if (music === player) music = null;
+      retryAt = performance.now() + RETRY_MS;
+    });
     music = player;
   }
-  const player = music;
-  if (!player.paused) return;
-  player.play().catch(() => {
-    if (!player.error) return; // not allowed yet, or paused again
-    // A player that failed to load never tries again, so the next one is new.
-    if (music === player) music = null;
-    retryAt = performance.now() + RETRY_MS;
-  });
+  if (music.paused) music.play().catch(() => {}); // not allowed yet, or paused again
 }
 
 export function playEffect(effect: Effect): void {
