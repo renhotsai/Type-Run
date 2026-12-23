@@ -1,19 +1,19 @@
 import { Effects, type Effect } from "./effects";
 import { loadSettings, saveSettings, type SoundSettings } from "./soundSettings";
 
-const MUSIC_VOLUME = 0.3;
+/** Every key asks for the music, so a file that fails to load must not be asked for each time. */
+const RETRY_MS = 5000;
 
 const settings = loadSettings();
 let music: HTMLAudioElement | null = null;
-/** Set once the browser really plays; from then on only the settings and the tab decide. */
-let musicStarted = false;
+let retryAt = 0;
 let context: AudioContext | null = null;
 let effects: Effects | null = null;
 
 /** Browsers only allow sound after the player did something, so this runs on every key and click. */
 function wake(): void {
   if (document.hidden || document.documentElement.classList.contains("keyboard-locked")) return;
-  if (settings.music && !musicStarted) startMusic();
+  if (settings.music) startMusic();
   if (!settings.effects) return;
   try {
     context ??= new AudioContext();
@@ -25,16 +25,25 @@ function wake(): void {
 }
 
 function startMusic(): void {
+  if (performance.now() < retryAt) return;
   if (!music) {
-    music = new Audio(new URL("./audio/funkorama.mp3", import.meta.url).href);
-    music.loop = true;
-    music.volume = MUSIC_VOLUME;
+    // As loud as it should be next to the effects: iPads ignore the volume set here.
+    const player = new Audio(new URL("./audio/funkorama.mp3", import.meta.url).href);
+    player.loop = true;
+    // A media key can start it as well.
+    player.addEventListener("play", () => {
+      if (!settings.music || document.hidden) player.pause();
+    });
+    music = player;
   }
-  if (!music.paused) return; // still on its way
-  music.play().then(
-    () => (musicStarted = true),
-    () => {}, // not allowed yet, or it can't be loaded
-  );
+  const player = music;
+  if (!player.paused) return;
+  player.play().catch(() => {
+    if (!player.error) return; // not allowed yet, or paused again
+    // A player that failed to load never tries again, so the next one is new.
+    if (music === player) music = null;
+    retryAt = performance.now() + RETRY_MS;
+  });
 }
 
 export function playEffect(effect: Effect): void {
@@ -59,7 +68,7 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
       music?.pause();
       context?.suspend().catch(() => {});
     } else {
-      if (settings.music && musicStarted) startMusic();
+      if (settings.music && music) startMusic();
       context?.resume().catch(() => {});
     }
   });

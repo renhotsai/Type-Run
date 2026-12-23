@@ -3,7 +3,7 @@ import type { Game, MoveResult } from "./game";
 import { shaftMaterial } from "./hole";
 import type { Mark } from "./labels";
 import { isBarrier } from "./map";
-import { Motion, type Spot } from "./motion";
+import { Motion, type Spot, type Stunt } from "./motion";
 import { PLATFORM_HEIGHT, PROPS, ROW, coolerGeometry, edges, holedRoofGeometry, roofGeometry, roofMaterials, shaftGeometry } from "./props";
 import { running, sidestep, standing } from "./runner";
 import { COLORS, box, build, post } from "./shapes";
@@ -32,6 +32,8 @@ const finishArch = build([
 
 const FALL_MS = 1500;
 const BUMP_MS = 380;
+/** When the feet are back on the roof, as part of the time a move takes. */
+const LANDINGS: Partial<Record<Stunt, number>> = { climb: 0.9, leap: 0.72, jump: 0.76 };
 /** How high the first half of a double jump goes, and how long it takes to come down without the second. */
 const HOP_HEIGHT = 0.42;
 const DROP_MS = 260;
@@ -287,6 +289,8 @@ export class Renderer {
     const { motion, stage } = this;
     this.backFromHurdle();
     for (const action of motion.advance(dt)) {
+      // A quick move can end before a frame shows its landing.
+      if (this.stuntProgress < (LANDINGS[action] ?? 0)) this.land(motion.position.x, motion.position.z + 0.32);
       this.stuntProgress = 0;
       this.hoppedAt = action === "hop" ? now : -Infinity;
       this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;
@@ -365,13 +369,11 @@ export class Renderer {
         height = Math.max(0, (grab + pull) * (1 - off * off) + 0.5 * off * Math.max(0, 1 - off));
         runner.take(p < 0.08 ? run : p < 0.24 ? "reach" : p < 0.38 ? "pull" : p < 0.47 ? "vault" : p < 0.72 ? run : p < 0.88 ? "drop" : "land", dt, 20);
         if (this.touchesDown(p, 0.2)) playEffect("grab");
-        if (this.touchesDown(p, 0.9)) this.land(x, z + back);
       } else if (passing.action === "leap") {
         // A long stride over the ditch; there is no room left on the other side for more than bent knees.
         const t = Math.min(1, p / 0.72);
         height = 0.75 * 4 * t * (1 - t);
         runner.take(p < 0.6 ? "leap" : p < 0.9 ? "land" : run, dt, 20);
-        if (this.touchesDown(p, 0.72)) this.land(x, z + back);
       } else if (passing.action === "hop") {
         height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
         runner.take("leap", dt, 20);
@@ -381,8 +383,8 @@ export class Renderer {
         height = this.jumpFrom * (1 - t) + 0.7 * 4 * t * (1 - t);
         runner.take(p < 0.44 ? "tuck" : p < 0.68 ? "drop" : p < 0.92 ? "land" : run, dt, 18);
         if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, this.jumpFrom);
-        if (this.touchesDown(p, 0.76)) this.land(x, z + back);
       }
+      if (this.touchesDown(p, LANDINGS[passing.action] ?? Infinity)) this.land(x, z + back);
       this.stuntProgress = p;
       this.phase += motion.speed * dt * 3.1;
     } else if (motion.moving && motion.heading.z > 0) {

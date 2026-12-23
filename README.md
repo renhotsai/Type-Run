@@ -99,4 +99,4 @@ In an article run:
 
 "Funkorama" by Kevin MacLeod (incompetech.com), licensed under
 [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Shortened (without the
-quiet intro) and compressed for the game: `src/audio/funkorama.mp3`.
+quiet intro), made quieter and compressed for the game: `src/audio/funkorama.mp3`.
