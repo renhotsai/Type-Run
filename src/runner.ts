@@ -37,9 +37,9 @@ const pose = (changes: Partial<Pose>): Pose => ({ ...STAND, ...changes });
 const POSES = {
   ready: pose({ hip: 0.46, torso: -0.55, legL: 0.95, kneeL: -1.3, legR: 0.35, kneeR: -1.2, armL: -0.9, armR: -0.9, elbowL: 0.5, elbowR: 0.5 }),
   leap: pose({ torso: -0.3, legL: 1.05, kneeL: -0.7, legR: -0.4, kneeR: -0.7, armL: -0.6, armR: 1.3, outL: 0.5, outR: 0.3 }),
-  hurdle: pose({ torso: -0.5, head: 0.3, legL: 1.3, kneeL: -0.75, legR: 0.25, kneeR: -1.6, spreadR: 0.6, armL: -0.6, armR: 1.1, outL: 0.4 }),
+  /** Knees to the chest and arms up, the highest point of a double jump. */
+  tuck: pose({ torso: -0.3, head: 0.15, legL: 1.75, kneeL: -2, legR: 1.55, kneeR: -2, armL: 2.3, armR: 2.3, elbowL: 0.4, elbowR: 0.4, outL: 0.6, outR: 0.6 }),
   slide: pose({ hip: 0.2, tilt: 0.95, torso: 0.1, head: -0.6, legL: 0.5, kneeL: -0.1, legR: 1.15, kneeR: -1.5, armL: -0.9, outL: 0.7, armR: 1, elbowR: 0.6 }),
-  roll: pose({ hip: 0.34, torso: -0.85, head: -0.6, legL: 2, kneeL: -2.3, legR: 1.9, kneeR: -2.3, armL: 1.6, armR: 1.6, elbowL: 1.3, elbowR: 1.3 }),
   /** Hands on the wall, legs tucked up beside them. */
   vault: pose({ torso: -0.75, head: 0.4, legL: 1.35, kneeL: -1.7, legR: 1.1, kneeR: -1.7, armL: 0.7, armR: 0.7, elbowL: 0.1, elbowR: 0.1 }),
   /** Hanging from the edge, one knee up, about to get on top. */
@@ -58,8 +58,6 @@ export type PoseName = keyof typeof POSES;
 /** The person on the roof: a few simple shapes on joints. Faces away from the camera. */
 export class Runner {
   readonly root = new Group();
-  /** Turns the whole body over; separate from the pose, as a roll must not be blended back. */
-  private spin = new Group();
   private hips = new Group();
   private torso = new Group();
   private head = new Group();
@@ -68,8 +66,7 @@ export class Runner {
   private now: Pose = { ...STAND };
 
   constructor() {
-    this.root.add(this.spin);
-    this.spin.add(this.hips);
+    this.root.add(this.hips);
     this.hips.add(this.torso, part(new CapsuleGeometry(0.13, 0.06, 6, 14), PANTS));
 
     const chest = part(new CapsuleGeometry(0.15, 0.2, 6, 16), HOODIE);
@@ -107,14 +104,6 @@ export class Runner {
     const share = 1 - Math.exp(-rate * dt);
     for (const joint of Object.keys(target) as Array<keyof Pose>) this.now[joint] += (target[joint] - this.now[joint]) * share;
     this.apply();
-  }
-
-  /** Head over heels, 0 to 1 for one turn. */
-  turnOver(turn: number): void {
-    this.spin.rotation.x = -turn * Math.PI * 2;
-    // Turn around the middle of the curled up body instead of the feet.
-    const middle = 0.36;
-    this.spin.position.set(0, middle - middle * Math.cos(this.spin.rotation.x), -middle * Math.sin(this.spin.rotation.x));
   }
 
   private apply(): void {

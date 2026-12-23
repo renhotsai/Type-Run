@@ -11,6 +11,7 @@ import {
   PerspectiveCamera,
   SRGBColorSpace,
   Scene,
+  Vector3,
   WebGLRenderer,
   type BufferGeometry,
 } from "three";
@@ -20,16 +21,23 @@ import { Labels } from "./labels";
 import { Runner } from "./runner";
 import { COLORS, box, build, cone, post, softBox, type Part } from "./shapes";
 
-/** Depth of a tile, a bit more than its width so the runner never covers the letter ahead. */
-export const ROW = 1.32;
-
 const BLOCK_LENGTH = 26;
 const BLOCKS = 4;
 const HAZE = "#f3d3b4";
 
 const FOV = 56;
-/** Wide enough for the five lanes and the edges of the roof. */
-const MIN_ASPECT = 1.05;
+
+/** Where the camera is and what it looks at, from the runner. */
+export interface Shot {
+  height: number;
+  back: number;
+  /** The point it looks at. */
+  ahead: number;
+  up: number;
+  /** In a narrower window the view opens up, so the lanes and the edges of the roof still fit. */
+  minAspect: number;
+}
+export const RUN_SHOT: Shot = { height: 4.9, back: 4.3, ahead: 3.9, up: 0, minAspect: 1.05 };
 
 /**
  * The city, the light and the camera. There is one for the whole visit, since
@@ -50,6 +58,7 @@ export class Stage {
   private sun = new DirectionalLight("#ffe2b0", 3.2);
   private city: Mesh[];
   private eye = { x: 0, z: 0 };
+  private shot = RUN_SHOT;
   private rush = 0;
   /** Resizing clears the picture, so it waits for the next one to be drawn. */
   private resized = true;
@@ -129,8 +138,9 @@ export class Stage {
     if (this.resized) this.resize();
     this.aim();
     const { x, z } = this.eye;
-    this.camera.position.set(x, 4.9, z + 4.3);
-    this.camera.lookAt(x, 0, z - 3.9);
+    const { height, back, ahead, up } = this.shot;
+    this.camera.position.set(x, height, z + back);
+    this.camera.lookAt(x, up, z - ahead);
     // Whole steps, or the edges of all shadows would crawl.
     const step = Math.round(z);
     this.sun.position.set(-9, 13, step + 3);
@@ -147,14 +157,21 @@ export class Stage {
   /** The view opens up a little at speed, and enough to fit the roof in a narrow window. */
   private aim(): void {
     const { aspect } = this.camera;
-    const narrow = Math.max(1, MIN_ASPECT / aspect);
+    const narrow = Math.max(1, this.shot.minAspect / aspect);
     const wide = Math.tan(((FOV + (this.calm.matches ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
     this.camera.fov = (Math.atan(wide) * 360) / Math.PI;
     this.camera.updateProjectionMatrix();
   }
 
-  /** A group for the course of one run, in place of the last one's. */
-  course(): Group {
+  /** Where a point of the scene is in the picture that was drawn last, in pixels. */
+  locate(x: number, y: number, z: number): { x: number; y: number } {
+    const at = new Vector3(x, y, z).project(this.camera);
+    return { x: ((at.x + 1) / 2) * this.host.clientWidth, y: ((1 - at.y) / 2) * this.host.clientHeight };
+  }
+
+  /** A group for what one run or menu puts in the city, in place of the last one's. */
+  course(shot: Shot): Group {
+    this.shot = shot;
     this.scene.getObjectByName("course")?.removeFromParent();
     const group = new Group();
     group.name = "course";

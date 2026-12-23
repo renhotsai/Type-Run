@@ -33,8 +33,19 @@ const stat = {
 };
 const finishEl = $("finish");
 
-/** Made for the first run and kept, or null when the browser can't draw 3D. */
-let stage: Stage | null = null;
+/** The city behind every screen, or null when the browser can't draw 3D. */
+const stage = makeStage();
+/** What the city shows: the menu, or the last run. */
+let view: { frame(now: number): void } | null = null;
+
+function makeStage(): Stage | null {
+  try {
+    return new Stage($("stage"));
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
 
 interface Run {
   game: Game;
@@ -79,6 +90,7 @@ function openMenu(level?: ArticleLevel): void {
   show("menu");
   if (level) startScreen.showArticles(level);
   else startScreen.showLevels();
+  view = startScreen;
 }
 
 /** The address must stop pointing at a shared map once the player leaves it. */
@@ -176,15 +188,14 @@ function startRun(
   $("run-text").hidden = !writing;
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";
-  show("run"); // before the stage, which measures its place on the page
-  try {
-    stage ??= new Stage($("viewport"));
-  } catch (error) {
-    console.error(error);
+  show("run");
+  if (!stage) {
     $("help").textContent = "Type Run needs 3D graphics (WebGL), and this browser has them turned off.";
     return;
   }
-  run = { game, renderer: new Renderer(game, stage, $("viewport"), $("lock")), seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
+  const renderer = new Renderer(game, stage, $("viewport"), $("lock"));
+  view = renderer;
+  run = { game, renderer, seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
   updateHud(run);
 }
 
@@ -344,7 +355,7 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
+const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, () => openMenu());
 $("reading-start").addEventListener("click", () => {
   const article = reading;
   if (article) void startRanked((ticket) => startArticle(article, ticket));
@@ -392,8 +403,8 @@ function tick(now: number): void {
   if (run) {
     checkTime(run);
     if (run.game.stats.startedAt !== null && !run.game.finished) updateHud(run);
-    run?.renderer.frame(now); // time running out can have ended the run just now
   }
+  view?.frame(now);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

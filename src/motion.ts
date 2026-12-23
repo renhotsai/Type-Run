@@ -34,7 +34,7 @@ const STUNTS: Partial<Record<Stunt, { seconds: number; way: ReadonlyArray<readon
   // Up against the platform, almost still while pulling up, then a run across and down.
   climb: { seconds: 0.9, way: [[0, 0], [0.2, 0.36], [0.46, 0.47], [0.74, 0.8], [0.9, 0.97], [1, 1]] },
   hop: { seconds: 0.3, way: [[0, 0], [1, 1]] },
-  jump: { seconds: 0.62, way: [[0, 0], [0.7, 0.92], [1, 1]] },
+  jump: { seconds: 0.7, way: [[0, 0], [0.76, 0.95], [1, 1]] },
   leap: { seconds: 0.66, way: [[0, 0], [0.72, 0.91], [1, 1]] },
 };
 /**

@@ -1,43 +1,41 @@
 import { ARTICLES, wordCount, type Article, type ArticleLevel } from "./articles";
 import { element } from "./dom";
+import { MenuScene, type Lane } from "./menuScene";
+import type { Stage } from "./stage";
 
-/** What lies on a lane behind its letter, far to near. */
-type Scenery = "floor" | "hole" | "ditch" | "rail" | "wall";
-
-interface Choice {
-  key: string;
-  name: string;
-  note: string;
-  scenery: readonly Scenery[];
+interface Choice extends Lane {
   pick: () => void;
 }
 
-const LEVELS: Record<ArticleLevel, { key: string; name: string; note: string; scenery: readonly Scenery[] }> = {
-  normal: { key: "N", name: "Normal", note: "Type ~15 words", scenery: ["floor", "ditch"] },
-  hard: { key: "H", name: "Hard", note: "Type ~40 words", scenery: ["ditch", "rail"] },
-  expert: { key: "X", name: "Expert", note: "Type ~80 words. Yikes.", scenery: ["rail", "wall"] },
+const LEVELS: Record<ArticleLevel, Lane> = {
+  normal: { key: "N", name: "Normal", note: "Type ~15 words", scenery: "pipe" },
+  hard: { key: "H", name: "Hard", note: "Type ~40 words", scenery: "hurdle" },
+  expert: { key: "X", name: "Expert", note: "Type ~80 words. Yikes.", scenery: "platform" },
 };
 
 export type EasyMode = "race" | "score";
 
 /** Time for the runner to reach the picked letter before the screen changes. */
-const RUN_UP_MS = 320;
+const RUN_UP_MS = 420;
 
 /**
- * The menu is played like the game: every choice is a lane with a letter, and
+ * The menu is played like the game: every choice is a lane on the roof with a letter, and
  * typing the letter (or clicking it) sends the runner there. First the
  * difficulties, then the modes of Easy or the articles of the others.
  */
 export class StartScreen {
   private choices: Choice[] = [];
-  private floor!: HTMLElement;
-  private runner!: HTMLElement;
+  private buttons: HTMLElement[] = [];
+  private scene: MenuScene | null = null;
+  private lit = -1;
   private leaving = false;
   /** Typed while the runner was still on the way, meant for the next set of lanes. */
   private typedAhead: string | null = null;
 
   constructor(
     private root: HTMLElement,
+    /** Null when the browser can't draw 3D: then the choices are plain buttons. */
+    private stage: () => Stage | null,
     private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
     private onBack: () => void,
@@ -49,21 +47,22 @@ export class StartScreen {
       pick: () => this.showArticles(level),
     }));
     this.show("Hit a letter. Pick a lane. Run!", [
-      { key: "E", name: "Easy", note: "Type what you see", scenery: ["floor", "hole"], pick: () => this.showEasyModes() },
+      { key: "E", name: "Easy", note: "Type what you see", scenery: "hole", pick: () => this.showEasyModes() },
       ...levels,
     ]);
   }
 
   private showEasyModes(): void {
     this.show("Easy: race the clock or chase the points?", [
-      { key: "R", name: "Race", note: "Reach the finish, fast", scenery: ["floor", "ditch"], pick: () => this.onEasy("race") },
-      { key: "S", name: "Score", note: "60 seconds. Grab points!", scenery: ["hole", "wall"], pick: () => this.onEasy("score") },
+      { key: "R", name: "Race", note: "Reach the finish, fast", scenery: "hurdle", pick: () => this.onEasy("race") },
+      { key: "S", name: "Score", note: "60 seconds. Grab points!", scenery: "platform", pick: () => this.onEasy("score") },
     ]);
     this.addBack();
   }
 
   showArticles(level: ArticleLevel): void {
     const { name, scenery } = LEVELS[level];
+    const look = 1 + Object.keys(LEVELS).indexOf(level);
     this.show(
       `${name}: hit a letter, pick your text`,
       ARTICLES.filter((a) => a.level === level).map((article) => ({
@@ -73,6 +72,7 @@ export class StartScreen {
         scenery,
         pick: () => this.onArticle(article),
       })),
+      look,
     );
     this.addBack();
   }
@@ -94,45 +94,60 @@ export class StartScreen {
     if (i >= 0) this.pick(i);
   }
 
-  private show(hint: string, choices: Choice[]): void {
+  /** `look` picks the color of the roof, so every menu is another house. */
+  private show(hint: string, choices: Choice[], look = 0): void {
     this.leaving = false;
     this.typedAhead = null;
     this.choices = choices;
-    this.runner = element("div", "menu-runner");
-    this.floor = element("div", "menu-floor", ...choices.map((c, i) => this.lane(c, i)), this.runner);
-    const scene = element("div", "menu-scene", this.floor);
-    this.root.replaceChildren(element("div", "menu-stage", title(), scene, element("p", "menu-hint", hint)));
+    this.lit = -1;
+    const stage = this.stage();
+    this.scene = stage && new MenuScene(stage, choices, look);
+    this.buttons = choices.map((choice, i) => this.button(choice, i));
+    const lanes = element("div", stage ? "menu-lanes" : "menu-lanes plain", ...this.buttons);
+    this.root.replaceChildren(element("div", "menu-head", title(), element("p", "menu-hint", hint)), lanes);
   }
 
-  private lane({ key, name, note, scenery }: Choice, i: number): HTMLElement {
-    const nameEl = element("span", "menu-name", name);
-    const label = element("span", "menu-label", nameEl, element("span", "menu-note", note));
-    const button = element("button", "menu-choice", element("span", "menu-key", key), label);
+  /** In 3D it is see-through and lies over its lane. */
+  private button({ key, name, note }: Choice, i: number): HTMLElement {
+    const button = element("button", "menu-choice", element("b", "", key), " ", element("span", "menu-name", name), " ", element("span", "", note));
     button.type = "button";
     button.addEventListener("click", () => this.pick(i));
-    const rows = scenery.map((kind) => element("div", `menu-row ${kind}`));
-    return element("div", "menu-lane", ...rows, button, element("div", "menu-start"));
+    for (const type of ["pointerenter", "focus"]) button.addEventListener(type, () => this.light(i));
+    for (const type of ["pointerleave", "blur"]) button.addEventListener(type, () => this.light(-1));
+    return button;
+  }
+
+  private light(i: number): void {
+    if (this.lit !== i) this.scene?.point((this.lit = i));
+  }
+
+  /** Called every frame while the menu, or what was picked from it, is in view. */
+  frame(now: number): void {
+    const { scene } = this;
+    if (!scene) return;
+    scene.frame(now);
+    if (this.root.hidden) return;
+    this.buttons.forEach((button, i) => {
+      const { left, top, width, height } = scene.area(i);
+      const place = `left:${Math.round(left)}px;top:${Math.round(top)}px;width:${Math.round(width)}px;height:${Math.round(height)}px`;
+      if (button.dataset.place === place) return;
+      button.dataset.place = place; // writing the style every frame would lay out the page again
+      button.style.cssText = place;
+    });
   }
 
   private pick(i: number): void {
     if (this.leaving) return;
     this.leaving = true;
-    const { floor, runner } = this;
-    const lane = floor.children[i] as HTMLElement;
-    const button = lane.querySelector<HTMLElement>(".menu-choice")!;
-    const key = button.querySelector<HTMLElement>(".menu-key")!;
-    button.classList.add("picked");
-    // Layout sizes, which the 3D view doesn't change.
-    const x = lane.offsetLeft + lane.offsetWidth / 2 - floor.offsetWidth / 2;
-    const y = button.offsetTop + key.offsetHeight / 2 - (runner.offsetTop + runner.offsetHeight / 2);
-    runner.style.transform = `translate(${x}px, ${y}px)`;
+    const { buttons } = this;
+    this.scene?.pick(i);
     window.setTimeout(() => {
       // Esc can have rebuilt the screen in the meantime.
-      if (this.floor !== floor || this.root.hidden) return;
+      if (this.buttons !== buttons || this.root.hidden) return;
       const next = this.typedAhead;
       this.choices[i].pick();
       if (next && !this.root.hidden) this.type(next);
-    }, RUN_UP_MS);
+    }, this.scene ? RUN_UP_MS : 0);
   }
 }
 

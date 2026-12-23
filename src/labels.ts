@@ -53,6 +53,29 @@ export class Labels {
     });
   }
 
+  /** A billboard with a name and a line or two about it. `width` and `height` are in the scene's units. */
+  billboard(name: string, note: string, width: number, height: number): MeshBasicMaterial {
+    const [w, h] = [Math.round(width * 320), Math.round(height * 320)];
+    return this.get(`billboard ${name} ${note} ${w}`, w, h, (ctx) => {
+      ctx.fillStyle = "#fff6e6";
+      ctx.fillRect(0, 0, w, h);
+      const room = w - 44;
+      const size = (text: string, most: number) => {
+        ctx.font = `700 ${most}px ${FONT}, system-ui, sans-serif`;
+        return Math.min(most, (most * room) / ctx.measureText(text).width);
+      };
+      const lines = split(name, size(name, 92) < 66);
+      const notes = split(note, size(note, 54) < 46);
+      const big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
+      const small = Math.min(...notes.map((line) => size(line, 54)));
+      const total = lines.length * big * 1.08 + 12 + notes.length * small * 1.12;
+      let y = (h - total) / 2;
+      for (const line of lines) write(ctx, line, w / 2, (y += big * 1.08) - big * 0.54, big, "#1d2b4f");
+      y += 12;
+      for (const line of notes) write(ctx, line, w / 2, (y += small * 1.12) - small * 0.56, small, "#b4482f");
+    });
+  }
+
   private get(key: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): MeshBasicMaterial {
     const cached = this.cache.get(key);
     if (cached) return cached;
@@ -88,6 +111,15 @@ function drawFloor(ctx: CanvasRenderingContext2D, { letter, mark, hole }: FloorL
   ctx.roundRect(6, 6, WIDTH - 12, HEIGHT - 12, 34);
   ctx.fill();
   write(ctx, letter, WIDTH / 2, HEIGHT / 2 + 4, 146, text);
+}
+
+/** In two lines of about the same length, when it needs them. */
+function split(text: string, needed: boolean): string[] {
+  const words = text.split(" ");
+  if (!needed || words.length < 2) return [text];
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const longest = (lines: string[]) => Math.max(...lines.map((line) => line.length));
+  return cuts.reduce((best, cut) => (longest(cut) < longest(best) ? cut : best));
 }
 
 function write(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string): void {

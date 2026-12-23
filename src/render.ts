@@ -1,13 +1,14 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from "three";
+import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from "three";
 import type { Game, MoveResult } from "./game";
-import { holedRoof, shaft, shaftMaterial } from "./hole";
+import { shaftMaterial } from "./hole";
 import type { Mark } from "./labels";
 import { isBarrier } from "./map";
 import { Motion, type Spot } from "./motion";
+import { PLATFORM_HEIGHT, PROPS, ROW, coolerGeometry, edges, holedRoofGeometry, roofGeometry, roofMaterials, shaftGeometry } from "./props";
 import { running, sidestep, standing } from "./runner";
-import { COLORS, bar, box, build, post, softBox } from "./shapes";
-import { ROW, type Stage } from "./stage";
-import { MAP_WIDTH, type FloorTile, type ObstacleType } from "./types";
+import { COLORS, box, build, post } from "./shapes";
+import { RUN_SHOT, type Stage } from "./stage";
+import { MAP_WIDTH, type FloorTile } from "./types";
 
 /** Rows with pipes and platforms are shallow, so passing one is not much farther than a step. */
 const SHALLOW_ROW = 1;
@@ -15,46 +16,17 @@ const SHALLOW_ROW = 1;
 /** The key to press, written on the obstacles that have no letter. */
 const KEY_NAMES: Record<string, string> = { " ": "Space", ",": "Comma ,", ".": "Period ." };
 
-const ROOF_DEPTH = 7;
-const roofGeometry = new BoxGeometry(1, ROOF_DEPTH, ROW).translate(0, -ROOF_DEPTH / 2, 0);
-const roofMaterials = COLORS.roofs.map((color) => new MeshStandardMaterial({ color, roughness: 0.9 }));
-const holedRoofGeometry = holedRoof(1.01, ROOF_DEPTH, ROW);
-const shaftGeometry = shaft();
 const labelGeometry = new PlaneGeometry(0.92, 0.92 * 1.28).rotateX(-Math.PI / 2);
 const cornerGeometry = new PlaneGeometry(0.42, 0.36).rotateX(-Math.PI / 2).translate(-0.23, 0.02, -0.4);
 const signGeometry = new PlaneGeometry(0.88, 0.316);
 const timerGeometry = new PlaneGeometry(0.84, 0.1).rotateX(-Math.PI / 2).translate(0.42, 0, 0); // shrinks to the left
 const timerMaterial = new MeshStandardMaterial({ color: "#fff", emissive: "#fff" });
 
-const PLATFORM_HEIGHT = 0.55;
-const edges = build([-1, 1].map((side) => softBox(0.14, 0.24, ROW, COLORS.trim, side * 2.57, 0.08, 0)));
 const finishArch = build([
   ...[-1, 1].map((side) => post(0.08, 2.6, COLORS.trim, side * 2.57, 1.3, 0)),
   ...Array.from({ length: 24 }, (_, i) =>
     box(5.3 / 12, 0.24, 0.08, (i + Math.floor(i / 12)) % 2 ? "#ffffff" : "#1d2b4f", -2.65 + (5.3 / 12) * ((i % 12) + 0.5), 2.2 + 0.24 * Math.floor(i / 12), 0),
   ),
-]);
-
-const PROPS: Partial<Record<ObstacleType, BufferGeometry>> = {
-  // At the far side of its tile, so the letter in front stays free.
-  high_barrier: build([
-    ...[-0.38, 0.38].map((x) => post(0.035, 0.44, COLORS.railPost, x, 0.22, -0.52)),
-    ...[0.24, 0.44].map((y) => bar(0.04, 0.88, COLORS.rail, 0, y, -0.52)),
-  ]),
-  low_barrier: build([
-    ...[-0.44, 0.44].map((x) => post(0.05, 0.82, COLORS.pipePost, x, 0.41, 0)),
-    bar(0.13, 1, COLORS.pipe, 0, 0.86, 0),
-  ]),
-  // A platform as deep as its row, to run across.
-  wall: build([
-    box(1, PLATFORM_HEIGHT - 0.09, 0.92, COLORS.brick, 0, (PLATFORM_HEIGHT - 0.09) / 2, 0),
-    box(1, 0.09, 1, COLORS.brickCap, 0, PLATFORM_HEIGHT - 0.045, 0),
-  ]),
-};
-const coolerGeometry = build([
-  softBox(0.86, 0.6, 0.84, COLORS.metal, 0, 0.3, 0),
-  post(0.3, 0.05, COLORS.metalDark, 0, 0.62, 0),
-  ...[0.16, 0.29, 0.42].map((y) => box(0.6, 0.045, 0.02, "#8d95a8", 0, y, 0.43)),
 ]);
 
 const FALL_MS = 1500;
@@ -103,7 +75,7 @@ export class Renderer {
     private lockBadge: HTMLElement,
   ) {
     viewport.classList.remove("miss"); // or its flash plays again when the run appears
-    this.world = stage.course();
+    this.world = stage.course(RUN_SHOT);
     this.world.add(this.timer);
     const { x, y } = game.player;
     this.sync(); // lays the rows, which have the positions
@@ -111,7 +83,6 @@ export class Renderer {
     this.motion = new Motion(start);
     stage.cut(start.x, start.z);
     stage.dust.clear();
-    stage.runner.turnOver(0);
     stage.runner.take(standing(0), 1);
   }
 
@@ -361,7 +332,6 @@ export class Renderer {
     const { runner } = this.stage;
     const { root } = runner;
     let height = 0;
-    let turn = 0;
     let yaw = 0;
     let lean = 0;
     const back = 0.32; // stand at the near side of the tile, clear of the letter ahead
@@ -393,15 +363,14 @@ export class Renderer {
         if (this.touchesDown(p, 0.72)) this.stage.dust.burst(x, z + back);
       } else if (passing.action === "hop") {
         height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
-        runner.take("hurdle", dt, 20);
+        runner.take("leap", dt, 20);
       } else {
-        // Push off again in the air, head over heels across the rail, and bend the knees on landing.
-        const t = Math.min(1, p / 0.72);
-        height = this.jumpFrom * (1 - t) + 0.68 * 4 * t * (1 - t);
-        turn = smooth((p - 0.06) / 0.58);
-        runner.take(p < 0.56 ? "roll" : p < 0.9 ? "land" : run, dt, 24);
+        // Push off again in the air, knees up high over the rail, stretch out and land.
+        const t = Math.min(1, p / 0.76);
+        height = this.jumpFrom * (1 - t) + 0.7 * 4 * t * (1 - t);
+        runner.take(p < 0.44 ? "tuck" : p < 0.68 ? "drop" : p < 0.92 ? "land" : run, dt, 18);
         if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, this.jumpFrom);
-        if (this.touchesDown(p, 0.72)) this.stage.dust.burst(x, z + back);
+        if (this.touchesDown(p, 0.76)) this.stage.dust.burst(x, z + back);
       }
       this.stuntProgress = p;
       this.phase += motion.speed * dt * 3.1;
@@ -445,7 +414,6 @@ export class Renderer {
     this.turn += (yaw - this.turn) * ease;
     root.position.y = height;
     root.rotation.set(0, this.turn, this.lean);
-    runner.turnOver(turn);
     if (this.bump?.prop) shake(this.bump.prop, (now - this.bump.at) / BUMP_MS);
   }
 
