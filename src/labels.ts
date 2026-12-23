@@ -66,9 +66,13 @@ export class Labels {
       };
       const lines = split(name, size(name, 92) < 66);
       const notes = split(note, size(note, 54) < 46);
-      const big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
-      const small = Math.min(...notes.map((line) => size(line, 54)));
-      const total = lines.length * big * 1.08 + 12 + notes.length * small * 1.12;
+      let big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
+      let small = Math.min(...notes.map((line) => size(line, 54)));
+      const textHeight = lines.length * big * 1.08 + notes.length * small * 1.12;
+      const fit = Math.min(1, (h - 24) / textHeight); // a low board with a short name
+      big *= fit;
+      small *= fit;
+      const total = textHeight * fit + 12;
       let y = (h - total) / 2;
       for (const line of lines) write(ctx, line, w / 2, (y += big * 1.08) - big * 0.54, big, "#1d2b4f");
       y += 12;

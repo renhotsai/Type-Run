@@ -20,7 +20,7 @@ The game rules (`src/game.ts` and the courses) know nothing about the picture. `
 
 ## Tutorial
 
-A browser's first visit starts with a short tutorial track instead of the menu: moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, T on the start screen plays it again, and a shared map link opens its map right after it. That it was shown is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
+A browser's first visit starts with a short tutorial track instead of the menu: moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, T on the start screen plays it again, and a shared map link opens its map right after it. That it was finished or skipped is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
 
 ## Difficulties
 
