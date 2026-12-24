@@ -4,7 +4,7 @@ import { ARTICLES } from "../src/articles";
 import { Game, type KeyPress } from "../src/game";
 import { generateScoreMap } from "../src/generator";
 import { mapCourse } from "../src/map";
-import { RULES_VERSION, SCORE_BOARD, costOf, isBoard, replay } from "../src/replay";
+import { SCORE_BOARD, costOf, isBoard, replay, rulesVersion } from "../src/replay";
 import { SCORE_RUN_MS } from "../src/scoring";
 import { playThrough } from "./runner";
 
@@ -89,12 +89,12 @@ describe("replay", () => {
     expect(isBoard("easy")).toBe(false);
   });
 
-  it("keeps results of this version comparable (a failure here means: raise RULES_VERSION)", () => {
+  it("keeps results of this version comparable (a failure here means: raise the version of that board)", () => {
     const boards = [SCORE_BOARD, ...ARTICLES.map((a) => a.id)];
     const results = boards.map((board) => {
       const { log } = run(board, 42);
-      return `${board} ${costOf(board, replay(board, 42, log)!)} ${log.length} ${log.slice(0, 12).map((p) => p.key).join("")}`;
+      return `${board} v${rulesVersion(board)} ${costOf(board, replay(board, 42, log)!)} ${log.length} ${log.slice(0, 12).map((p) => p.key).join("")}`;
     });
-    expect({ version: RULES_VERSION, results }).toMatchSnapshot();
+    expect(results).toMatchSnapshot();
   });
 });

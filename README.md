@@ -41,7 +41,7 @@ Every article has a board (best time), and so has Easy Score (most points). Easy
 
 - A ranked run takes its map from a ticket the server gave out before, signed and good for one posted run. Without one (offline, say) the game plays as usual but the run can't be posted.
 - The game posts the keys and their times, not the result. The server plays them again with the same code (`src/replay.ts`) and ranks what comes out. That stops made-up results, not programs that play.
-- Changing rules, points, map generation or article texts? Raise `RULES_VERSION` in `src/replay.ts`, which starts new boards. A test fails as a reminder.
+- Changing rules, points, map generation or article texts? Raise the version of the boards it affects in `src/replay.ts`, which starts them anew. A test fails as a reminder.
 - It runs on two Vercel Functions (`api/`) and a Neon Postgres database, found through `DATABASE_URL`. The tables are created on first use. Previews and production share the database but not the results.
 - `npm run dev` serves no `api/`, so the game runs as if offline there.
 
@@ -69,8 +69,8 @@ In an article run:
 
 - The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right. At the edge there are only two ways.
 - One of the letters within reach is the next one in the article, always so if you make no mistakes. After a typo it can be out of reach from the edge, and costs you another. A wrong one still moves you on and leaves a typo.
-- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. A wrong one still lets you past and leaves a typo.
-- A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals and the space after a comma or period are filled in too.
+- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. After a comma or period the space is a row of its own. A wrong one still lets you past and leaves a typo.
+- A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals are filled in.
 - Esc goes back to the article to start over.
 
 ## Layout

@@ -23,11 +23,10 @@ const WORD_END_KEYS = Object.keys(WORD_END);
  * One character the player wrote.
  *  - wrong: stands in for the right letter
  *  - extra: a fall; the right character still has to follow
- *  - auto: filled in for the player: the space after a comma or period
  */
 export interface Written {
   char: string;
-  kind: "correct" | "wrong" | "extra" | "auto";
+  kind: "correct" | "wrong" | "extra";
 }
 
 /**
@@ -35,7 +34,8 @@ export interface Written {
  * start, so the player can read ahead. Every key goes one row forward (ahead
  * left, straight, ahead right; only two of these at the edge), which ties each row to one character of the
  * article whatever way the player takes: a row of letters per letter, and at a
- * word's end a row of obstacles with a row of clear floor to land on.
+ * word's end a row of obstacles with a row of clear floor to land on. A comma or
+ * period and the space after it are two of those.
  */
 export class ArticleCourse implements Course {
   readonly keys = /^[A-Z ,.]$/;
@@ -113,12 +113,7 @@ export class ArticleCourse implements Course {
 
   moved({ tile, landing }: Target): boolean {
     this.write(tile, tile.letter === this.keyAt(tile.y) ? "correct" : "wrong");
-    const after = this.charAtRow[tile.y] + 1;
-    if (isBarrier(tile)) {
-      this.write(landing, "correct");
-    } else if (tile.letter in WORD_END && this.text[after] === " ") {
-      this.written.push({ char: " ", kind: "auto" });
-    }
+    if (isBarrier(tile)) this.write(landing, "correct");
     this.pos = { x: landing.x, y: landing.y };
     return this.pos.y === this.map.finish.y;
   }
@@ -147,7 +142,6 @@ export class ArticleCourse implements Course {
       }
       this.layWordEnd(i, rng);
       this.addRow(-1);
-      if (this.text[i] !== " " && this.text[i + 1] === " ") i++; // filled in for the player
     }
   }
 

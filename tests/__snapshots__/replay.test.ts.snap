@@ -1,19 +1,16 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`replay > keeps results of this version comparable (a failure here means: raise RULES_VERSION) 1`] = `
-{
-  "results": [
-    "score -5868 300 YKK MQXW,IAB",
-    "rain 14200 72 IT RAINED AL",
-    "keys 12000 61 I LOOKED FOR",
-    "cat 13800 70 MY CAT SLEEP",
-    "early 13400 68 EARLY TO BED",
-    "bus 34000 171 LAST MONDAY ",
-    "soup 34600 174 MY FATHER MA",
-    "woods 41200 207 I WENT TO TH",
-    "neighbor 75000 376 THE WOMAN NE",
-    "tortoise 72800 365 A HARE LAUGH",
-  ],
-  "version": 1,
-}
+exports[`replay > keeps results of this version comparable (a failure here means: raise the version of that board) 1`] = `
+[
+  "score v1 -5868 300 YKK MQXW,IAB",
+  "rain v2 14800 75 IT RAINED AL",
+  "keys v2 12200 62 I LOOKED FOR",
+  "cat v2 14200 72 MY CAT SLEEP",
+  "early v2 13800 70 EARLY TO BED",
+  "bus v2 35000 176 LAST MONDAY ",
+  "soup v2 35800 180 MY FATHER MA",
+  "woods v2 42200 212 I WENT TO TH",
+  "neighbor v2 76400 383 THE WOMAN NE",
+  "tortoise v2 75000 376 A HARE LAUGH",
+]
 `;

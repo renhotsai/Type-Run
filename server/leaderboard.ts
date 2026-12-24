@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { RULES_VERSION, costOf, isBoard, replay } from "../src/replay.js";
+import { costOf, isBoard, replay, rulesVersion } from "../src/replay.js";
 import type { KeyPress } from "../src/game.js";
 import { PLAYER_HEADER, TICKET_LIFE_MS, TOP_SIZE, cleanName, type Entry, type Submission, type Ticket } from "../src/leaderboardTypes.js";
 
@@ -96,7 +96,7 @@ export class LeaderboardServer {
          cost = least(scores.cost, excluded.cost),
          created_at = CASE WHEN excluded.cost < scores.cost THEN now() ELSE scores.created_at END
        RETURNING cost`,
-      [issued.id, this.env, board, RULES_VERSION, player, name, costOf(board, game)],
+      [issued.id, this.env, board, rulesVersion(board), player, name, costOf(board, game)],
     );
     if (!saved.length) return json({ error: "Ticket used or expired" }, 409);
     return json(await this.top(board, player), 200);
@@ -111,7 +111,7 @@ export class LeaderboardServer {
          FROM scores WHERE env = $1 AND board = $2 AND rules = $3
        ) AS ranked
        WHERE rank <= $5::int OR you ORDER BY rank`,
-      [this.env, board, RULES_VERSION, player, TOP_SIZE],
+      [this.env, board, rulesVersion(board), player, TOP_SIZE],
     );
     return rows as unknown as Entry[];
   }

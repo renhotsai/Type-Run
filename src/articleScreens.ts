@@ -4,7 +4,7 @@ import type { Written } from "./articleCourse";
 export function renderWritten(root: HTMLElement, written: readonly Written[]): void {
   root.replaceChildren(
     ...written.map(({ char, kind }) => {
-      if (kind === "correct" || kind === "auto") return char;
+      if (kind === "correct") return char;
       const typo = document.createElement("span");
       typo.className = char === " " ? "typo space" : "typo";
       typo.textContent = char;

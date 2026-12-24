@@ -5,14 +5,20 @@ import { generateScoreMap } from "./generator.js";
 import { mapCourse } from "./map.js";
 import { SCORE_RUN_MS } from "./scoring.js";
 
-/**
- * Results of different versions are never ranked together. Raise it with any change
- * that gives the same keys another result: rules, points, map generation, article texts.
- */
-export const RULES_VERSION = 1;
-
 /** The board of Easy Score. The other boards are named after their article. */
 export const SCORE_BOARD = "score";
+
+/**
+ * Results of different versions are never ranked together. Raise the one of the boards
+ * hit by a change that gives the same keys another result: rules, points, map
+ * generation, article texts. The others keep their results.
+ */
+const SCORE_RULES = 1;
+const ARTICLE_RULES = 2;
+
+export function rulesVersion(board: string): number {
+  return board === SCORE_BOARD ? SCORE_RULES : ARTICLE_RULES;
+}
 
 /** Far beyond the fastest typists, so only a program or a forged log gets there. */
 const MAX_KEYS_PER_SECOND = 25;

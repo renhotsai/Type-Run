@@ -87,7 +87,8 @@ describe("ArticleCourse", () => {
         if (offered !== 1 && !(isEdge && offered === 0)) problems.push("next character not offered once");
         if (new Set(wrongKeys).size !== wrongKeys.length) problems.push("same key twice");
         if (s.right()?.tile.type === "trap") problems.push("right letter in a hole");
-        if (wrongKeys.includes(last)) problems.push("last key moves on again");
+        // All three obstacles are always there, also when two of those rows follow each other.
+        if (/[A-Z]/.test(last) && wrongKeys.includes(last)) problems.push("last key moves on again");
         const open = targets.filter((t) => t.tile.type !== "trap");
         const target = open[random(open.length)];
         last = target.tile.letter;
@@ -210,22 +211,24 @@ describe("ArticleCourse", () => {
     expect(s.expected()).toBe("G"); // on to the next word
   });
 
-  it("passes all three obstacles anywhere, also the last period, and keeps the space after a missed comma", () => {
+  it("passes all three obstacles anywhere, also the last period, and asks for the space after a missed comma", () => {
     const s = start();
-    while (!s.game.finished) expect(s.step(wrongSymbol(s) ?? s.right()).kind).toBe("move");
-    expect(s.course.written.filter((w) => w.kind === "wrong")).toHaveLength(5);
-    expect(s.course.written.filter((w) => w.kind === "auto" && w.char === " ")).toHaveLength(2);
+    // After a typo the right letter can be out of reach.
+    const open = () => s.right() ?? s.game.getTargets().find((t) => t.tile.type !== "trap")!;
+    while (!s.game.finished) expect(s.step(wrongSymbol(s) ?? open()).kind).toBe("move");
+    expect(s.course.written.filter((w) => w.kind === "wrong" && /[ ,.]/.test(w.char))).toHaveLength(7);
     expect(s.written()).toHaveLength(TEXT.length);
   });
 
-  it("fills in the space after a comma, and gives each symbol its own move", () => {
+  it("asks for the space after a comma or period, and gives each symbol its own move", () => {
     const actions: Record<string, unknown> = {};
     const s = start();
     while (!s.game.finished) {
       const key = s.expected();
       const result = s.step(s.right());
       if (!/[A-Z]/.test(key) && result.kind === "move") actions[key] = result.action;
-      if (key === ",") expect(s.course.written.slice(-2)).toEqual([{ char: ",", kind: "correct" }, { char: " ", kind: "auto" }]);
+      if (key === ",") expect(s.expected()).toBe(" ");
+      if (key === "." && !s.game.finished) expect(s.expected()).toBe(" ");
     }
     expect(actions).toEqual({ " ": "jump", ",": "slide", ".": "climb" });
   });
@@ -264,12 +267,10 @@ describe("ArticleCourse", () => {
     }
   });
 
-  it("counts accuracy over the keys pressed, without what was filled in", () => {
+  it("counts accuracy over the characters written", () => {
     const s = playUntil((_, s) => wrongSymbol(s));
     s.step(s.target);
     while (!s.game.finished) s.step(s.right());
-    const typed = s.course.written.filter((w) => w.kind !== "auto").length;
-    expect(typed).toBeLessThan(TEXT.length);
-    expect(s.game.accuracy).toBeCloseTo((typed - 1) / typed);
+    expect(s.game.accuracy).toBeCloseTo((TEXT.length - 1) / TEXT.length);
   });
 });
