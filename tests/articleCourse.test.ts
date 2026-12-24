@@ -167,6 +167,19 @@ describe("ArticleCourse", () => {
     }
   });
 
+  it("picks wrong letters from the keys around the right one", () => {
+    const wrongLetters = (text: string, y: number) => {
+      const letters = new Set<string>();
+      for (let seed = 0; seed < 100; seed++) {
+        for (const t of start(text, seed).course.tiles) if (t.y === y && t.letter && t.letter !== text[y - 1].toUpperCase()) letters.add(t.letter);
+      }
+      return [...letters].sort().join("");
+    };
+    expect(wrongLetters("Is.", 2)).toBe("ADWX");
+    // O is the only key next to P, so L steps in.
+    expect(wrongLetters("Up.", 2)).toBe("LO");
+  });
+
   it("every key goes one row forward: ahead left, straight or ahead right", () => {
     const s = start();
     while (!s.game.finished) {

@@ -15,6 +15,10 @@ const BARRIER_CHANCE = 0.12;
 const COLUMN_GROUPS: ReadonlyArray<readonly number[]> = [[2], [1, 4], [0, 3]];
 const MIDDLE = COLUMN_GROUPS[0];
 
+/** The letters as they lie on the keyboard. */
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+const LETTERS = [...KEY_ROWS.join("")];
+
 /** What stands at the end of a word, by the key that gets past it. */
 const WORD_END = SYMBOL_OBSTACLES;
 const WORD_END_KEYS = Object.keys(WORD_END);
@@ -185,20 +189,15 @@ export class ArticleCourse implements Course {
     const columns = pick(this.rightColumns().filter((group) => landings.every((x) => group.includes(x))), rng);
     this.stepFlawless(columns);
 
-    // Wrong letters come from the article, so rare ones don't give themselves
-    // away. They never repeat a key just typed, so an extra tap can't move on,
-    // nor the letter that comes next: a letter seen in two rows running would
-    // then always be the right one.
+    // Wrong letters are the keys around the right one, where fingers slip to. They
+    // never repeat a key just typed, so an extra tap can't move on, nor the letter
+    // that comes next: a letter seen in two rows running would then always be the
+    // right one. Keys a bit further away step in for those.
     const jumped = range(0, MAP_WIDTH).map((x) => getTile(this.map, x, y - 2)).filter(isBarrier);
     const taken = new Set([right, this.text.charAt(i + 1).toUpperCase(), ...below.map((t) => t.letter), ...jumped.map((t) => t?.letter)]);
-    const wrong: string[] = [];
-    for (let n = 0; n < 2; n++) {
-      const isFree = (letter: string) => /[A-Z]/.test(letter) && !taken.has(letter);
-      const fromText = [...this.text.toUpperCase()].filter(isFree);
-      const letter = pick(fromText.length ? fromText : [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(isFree), rng);
-      wrong.push(letter);
-      taken.add(letter);
-    }
+    const wrong = shuffled(LETTERS.filter((letter) => !taken.has(letter)), rng)
+      .sort((a, b) => keyDistance(a, right) - keyDistance(b, right))
+      .slice(0, 2);
     this.fillKeys(row, right, wrong, columns);
 
     const endsWord = this.text[i + 1] in WORD_END;
@@ -254,6 +253,15 @@ export class ArticleCourse implements Course {
 /** The columns ahead a player can go to: at most one to the side. */
 function reachFrom(x: number): number[] {
   return range(Math.max(x - 1, 0), Math.min(x + 2, MAP_WIDTH));
+}
+
+/** 1 for the keys above, below, left and right: A, D, W and X around S. */
+function keyDistance(a: string, b: string): number {
+  const [from, to] = [a, b].map((letter) => {
+    const row = KEY_ROWS.findIndex((keys) => keys.includes(letter));
+    return { row, column: KEY_ROWS[row].indexOf(letter) };
+  });
+  return Math.hypot(from.row - to.row, from.column - to.column);
 }
 
 function isEdge(x: number): boolean {
