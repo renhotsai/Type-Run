@@ -70,7 +70,8 @@ export class Renderer {
   private dustDue = 0;
   private fall: { at: number; x: number; z: number } | null = null;
   private bump: { at: number; prop: Mesh | null } | null = null;
-  private crash: { at: number; intoWall: boolean } | null = null;
+  /** `at` is when the runner got there, null while still on the way. */
+  private crash: { at: number | null; intoWall: boolean } | null = null;
   /** To see whether the last key was wrong. */
   private errors = 0;
   /** What the badge says; undefined until it is first matched to the game. */
@@ -289,7 +290,7 @@ export class Renderer {
       const isWall = result.tile.obstacle?.type === "wall"; // too heavy to shake
       this.setBump({ at: now, prop: isWall ? null : (this.tiles.get(result.tile.id)?.prop ?? null) });
       this.fall = null;
-      this.crash = { at: now, intoWall: result.reason === "obstacle" };
+      this.crash = { at: null, intoWall: result.reason === "obstacle" };
       playEffect("bump");
     }
   }
@@ -372,8 +373,6 @@ export class Renderer {
     const back = 0.32; // stand at the near side of the tile, clear of the letter ahead
     root.position.set(x, 0, z + back);
 
-    const dazed = this.crash ? (now - this.crash.at) / 1000 : Infinity;
-    if (dazed >= CRASH_LOCK_MS / 1000) this.crash = null;
     let stars: number | null = null;
     const passing = motion.passing;
     if (this.fall) {
@@ -428,6 +427,8 @@ export class Renderer {
         lean = -sideways * 0.2;
       }
     } else if (this.crash) {
+      this.crash.at ??= now;
+      const dazed = (now - this.crash.at) / 1000;
       const t = this.crash.intoWall ? (dazed * 1000) / CRASH_MS : 1;
       if (t < 1) {
         root.position.z -= 0.42 * Math.sin(Math.PI * t);
@@ -437,6 +438,7 @@ export class Renderer {
         lean = 0.24 * Math.sin(dazed * 9);
         stars = dazed;
       }
+      if (dazed >= CRASH_LOCK_MS / 1000) this.crash = null;
     } else if (this.bump && now - this.bump.at < BUMP_MS) {
       const t = (now - this.bump.at) / BUMP_MS;
       root.position.z += 0.16 * Math.sin(Math.PI * t);

@@ -119,6 +119,16 @@ describe("obstacles", () => {
     expect(g.handleLetter("M").kind).toBe("jump-start");
   });
 
+  it("a jump that runs out right before time is up counts, but leaves no lock on the finished run", () => {
+    const clock = { t: 0 };
+    const g = new Game(mapCourse(parseMap(["ABCDE", "KLPNO", "PQM2RS", "FGHIJ"], { x: 2, y: 0 })), () => clock.t, 600);
+    g.handleLetter("M");
+    clock.t = 605;
+    expect(g.update()).toEqual({ kind: "time-up" });
+    expect(g.stats.crashes).toBe(1);
+    expect(g.lockRemainingMs).toBe(0);
+  });
+
   it("a wrong key crashes into a wall or pipe straight ahead, but not into a gap", () => {
     for (const [row, kind] of [["=====", "crash"], ["-----", "crash"], ["_____", "miss"]] as const) {
       const clock = { t: 0 };

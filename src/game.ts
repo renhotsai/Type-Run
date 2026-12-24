@@ -113,9 +113,9 @@ export class Game {
     return this.elapsedMs ? this.rightKeys / (this.elapsedMs / 60_000) : 0;
   }
 
-  /** Milliseconds until typing works again, 0 when not locked. */
+  /** Milliseconds until typing works again, 0 when not locked or when the run is over. */
   get lockRemainingMs(): number {
-    return Math.max(0, this.lockedUntil - this.now());
+    return this.finished ? 0 : Math.max(0, this.lockedUntil - this.now());
   }
 
   /** The jump target waiting for its second tap, if any. */

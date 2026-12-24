@@ -389,8 +389,8 @@ function popChange({ game, mode, shown }: Run): void {
 }
 
 /** Show a jump that ran out of time, or the end of the run. */
-function checkTime(run: Run): void {
-  const expired = run.game.update();
+function checkTime(run: Run, at?: number): void {
+  const expired = run.game.update(at);
   if (expired) present(run, expired);
 }
 
@@ -399,8 +399,10 @@ const input = new LetterInput(
     if (screen === "menu") startScreen.type(letter);
     if (screen === "boards") boards.type(letter);
     if (!run) return;
-    checkTime(run); // a late second tap must show the failure before starting over
-    present(run, run.game.handleLetter(letter));
+    // One time for both, or a jump could run out in between and its crash would never show.
+    const at = Math.round(performance.now());
+    checkTime(run, at); // a late second tap must show the failure before starting over
+    present(run, run.game.handleLetter(letter, at));
   },
   // Outside a run, keys such as Space belong to the buttons on screen, and Space
   // also does during a run when the player has tabbed to one.
