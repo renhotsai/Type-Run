@@ -52,9 +52,8 @@ function makeStage(): Stage | null {
   }
 }
 
-// Phones only get the notice, so a tap on it plays a little: the browser allows sound from then on.
+// Phones only get the notice, so a tap on it plays a little.
 $("keyboard-gate").addEventListener("click", (e) => {
-  $("keyboard-gate-tap").classList.add("done");
   if ((e.target as Element).closest("button, a")) playEffect("combo");
   else if (!stage || stage.hop()) playEffect("jump");
 });
