@@ -39,18 +39,23 @@ export class StartScreen {
     private onEasy: (mode: EasyMode) => void,
     private onArticle: (article: Article) => void,
     private onBoards: () => void,
+    private onTutorial: () => void,
     private onBack: () => void,
   ) {}
 
-  showLevels(): void {
+  /** `suggestEasy` marks Easy as the place to start. */
+  showLevels(suggestEasy = false): void {
     const levels = (Object.keys(LEVELS) as ArticleLevel[]).map((level) => ({
       ...LEVELS[level],
       pick: () => this.showArticles(level),
     }));
     this.show("Hit a letter. Pick a lane. Run!", [
-      { key: "E", name: "Easy", note: "Type what you see", scenery: "hole", pick: () => this.showEasyModes() },
+      { key: "E", name: "Easy", note: suggestEasy ? "New? Start here!" : "Type what you see", highlight: suggestEasy, scenery: "hole", pick: () => this.showEasyModes() },
       ...levels,
-    ], 0, { key: "L", name: "Leaderboard", note: "The top 10", pick: this.onBoards });
+    ], 0, [
+      { key: "L", name: "Leaderboard", note: "The top 10", pick: this.onBoards },
+      { key: "T", name: "Tutorial", note: "How to play", pick: this.onTutorial },
+    ]);
   }
 
   private showEasyModes(): void {
@@ -96,17 +101,17 @@ export class StartScreen {
   }
 
   /**
-   * `look` picks the color of the roof, so every menu is another house. `side` is a
-   * choice that is not a run, on a smaller sign next to the runner.
+   * `look` picks the color of the roof, so every menu is another house. `sides` are
+   * choices that are not a level, on smaller signs next to the runner.
    */
-  private show(hint: string, lanes: Array<Choice & Lane>, look = 0, side?: Choice): void {
+  private show(hint: string, lanes: Array<Choice & Lane>, look = 0, sides: Choice[] = []): void {
     this.leaving = false;
     this.typedAhead = null;
-    const choices: Choice[] = side ? [...lanes, side] : lanes;
+    const choices: Choice[] = [...lanes, ...sides];
     this.choices = choices;
     this.lit = -1;
     const stage = this.stage();
-    this.scene = stage && new MenuScene(stage, lanes, look, side);
+    this.scene = stage && new MenuScene(stage, lanes, look, sides);
     this.buttons = choices.map((choice, i) => this.button(choice, i));
     const list = element("div", stage ? "menu-lanes" : "menu-lanes plain", ...this.buttons);
     this.root.replaceChildren(element("div", "menu-head", title(), element("p", "menu-hint", hint)), list);

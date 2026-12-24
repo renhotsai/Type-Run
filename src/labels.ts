@@ -54,10 +54,10 @@ export class Labels {
   }
 
   /** A billboard with a name and a line or two about it. `width` and `height` are in the scene's units. */
-  billboard(name: string, note: string, width: number, height: number): MeshBasicMaterial {
+  billboard(name: string, note: string, width: number, height: number, highlight = false): MeshBasicMaterial {
     const [w, h] = [Math.round(width * 320), Math.round(height * 320)];
-    return this.get(`billboard ${name} ${note} ${w}`, w, h, (ctx) => {
-      ctx.fillStyle = "#fff6e6";
+    return this.get(`billboard ${name} ${note} ${w} ${highlight}`, w, h, (ctx) => {
+      ctx.fillStyle = highlight ? COLORS.target : "#fff6e6";
       ctx.fillRect(0, 0, w, h);
       const room = w - 44;
       const size = (text: string, most: number) => {
@@ -66,13 +66,17 @@ export class Labels {
       };
       const lines = split(name, size(name, 92) < 66);
       const notes = split(note, size(note, 54) < 46);
-      const big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
-      const small = Math.min(...notes.map((line) => size(line, 54)));
-      const total = lines.length * big * 1.08 + 12 + notes.length * small * 1.12;
+      let big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
+      let small = Math.min(...notes.map((line) => size(line, 54)));
+      const textHeight = lines.length * big * 1.08 + notes.length * small * 1.12;
+      const fit = Math.min(1, (h - 24) / textHeight); // a low board with a short name
+      big *= fit;
+      small *= fit;
+      const total = textHeight * fit + 12;
       let y = (h - total) / 2;
       for (const line of lines) write(ctx, line, w / 2, (y += big * 1.08) - big * 0.54, big, "#1d2b4f");
       y += 12;
-      for (const line of notes) write(ctx, line, w / 2, (y += small * 1.12) - small * 0.56, small, "#b4482f");
+      for (const line of notes) write(ctx, line, w / 2, (y += small * 1.12) - small * 0.56, small, highlight ? COLORS.ink : "#b4482f");
     });
   }
 

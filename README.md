@@ -18,6 +18,10 @@ The game rules (`src/game.ts` and the courses) know nothing about the picture. `
 - `src/motion.ts`: turns the steps of the game into one flowing run. The runner is drawn on the way to where the game already is, so animations never hold up typing.
 - `src/runner.ts`: the runner's body and poses. `src/shapes.ts` and `src/labels.ts`: obstacles and letters.
 
+## Tutorial
+
+A browser's first visit starts with a short tutorial track instead of the menu: moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, T on the start screen plays it again, and a shared map link opens its map right after it. That it was finished or skipped is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
+
 ## Difficulties
 
 - **Easy**: no article. Every run is a random map; type what you see. Two modes:
@@ -76,6 +80,7 @@ In an article run:
 | `src/types.ts` | Data model from design doc §9 (tiles, obstacles, map, player) |
 | `src/map.ts` | Map parsing, legal targets, validation (letter uniqueness, BFS reachability, dead ends) |
 | `src/generator.ts` | Seed → map: 40 rows of obstacles that get denser, then letters, then six crossings with room to land. Also the endless map of a Score run |
+| `src/tutorial.ts` | The tutorial: its map, the tip for each row, and whether this browser has shown it |
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/articles.ts` | The built-in articles |
 | `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |

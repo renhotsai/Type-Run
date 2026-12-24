@@ -4,6 +4,7 @@ import { BoardsScreen } from "./boardsScreen";
 import type { Article, ArticleLevel } from "./articles";
 import { renderWritten } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
+import { element } from "./dom";
 import { formatCost, seconds } from "./format";
 import { Game, type MoveResult } from "./game";
 import { generateMap, generateScoreMap } from "./generator";
@@ -19,6 +20,7 @@ import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
 import { mountSound, playEffect } from "./sound";
 import { Stage } from "./stage";
+import { rememberTutorial, tipAfter, tipAt, tutorialCourse, tutorialSeen } from "./tutorial";
 import { StartScreen, type EasyMode } from "./startScreen";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -58,6 +60,8 @@ interface Run {
   /** Set when the run writes an article, null on a random map. */
   writing: { article: Article; course: ArticleCourse } | null;
   playable: boolean;
+  /** Set for the tutorial: where the player goes from there. */
+  afterTutorial: (() => void) | null;
   /** The board this run can go on, null for Easy Race. */
   board: string | null;
   ticket: Ticket | null;
@@ -92,9 +96,12 @@ function openMenu(level?: ArticleLevel): void {
   (document.activeElement as HTMLElement | null)?.blur();
   show("menu");
   if (level) startScreen.showArticles(level);
-  else startScreen.showLevels();
+  else startScreen.showLevels(suggestEasy);
   view = startScreen;
 }
+
+/** From the end of the tutorial until the first real run. */
+let suggestEasy = false;
 
 /** The address must stop pointing at a shared map once the player leaves it. */
 function forgetSharedMap(): void {
@@ -174,7 +181,9 @@ function startRun(
   playable: boolean,
   board: string | null,
   ticket: Ticket | null,
+  afterTutorial: Run["afterTutorial"] = null,
 ): void {
+  if (!afterTutorial) suggestEasy = false;
   // Give up focus, so keys go to the game and not to the button that started it.
   (document.activeElement as HTMLElement | null)?.blur();
   finishEl.hidden = true;
@@ -190,6 +199,9 @@ function startRun(
   $("guide-hurdle").textContent = writing
     ? "Hurdle: type its letter and the next one, fast!"
     : "Hurdle: double-tap its letter, fast!";
+  $("run").classList.toggle("tutorial", !!afterTutorial);
+  $("tip").hidden = !afterTutorial;
+  $("run-menu").textContent = afterTutorial ? "Skip tutorial (Esc)" : "Change level";
   $("run-text").hidden = !writing;
   $("run-text-title").textContent = writing?.article.title ?? "";
   $("run-text-body").textContent = writing?.article.text ?? "";
@@ -200,8 +212,27 @@ function startRun(
   }
   const renderer = new Renderer(game, stage, $("viewport"), $("lock"));
   view = renderer;
-  run = { game, renderer, seed, mode, writing, playable, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
+  run = { game, renderer, seed, mode, writing, playable, afterTutorial, board, ticket, shown: { mistakes: 0, score: 0, multiplier: 1 } };
   updateHud(run);
+}
+
+/** For new players, and for T on the start screen. `next` starts what comes after it. */
+function startTutorial(next: () => void): void {
+  if (!stage) return next(); // nothing to show it on
+  showTip(tipAt(0));
+  startRun(new Game(tutorialCourse()), 0, "race", null, true, null, null, next);
+}
+
+/** Finished or skipped, it doesn't come up by itself again. */
+function leaveTutorial(next: () => void): void {
+  rememberTutorial();
+  suggestEasy = true;
+  next();
+}
+
+function showTip(tip: string): void {
+  const parts = tip.split(/\[(.+?)\]/).map((part, i) => (i % 2 ? element("kbd", "", part) : part));
+  $("tip").replaceChildren(...parts);
 }
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`; // rounded down, so 100% always means no mistakes
@@ -299,7 +330,9 @@ function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>
 
 /** Esc, or Enter after finishing: the same kind of run from the beginning. */
 function restart(): void {
-  if (run?.writing) {
+  if (run?.afterTutorial) {
+    leaveTutorial(run.afterTutorial);
+  } else if (run?.writing) {
     openReading(run.writing.article);
   } else if (run) {
     forgetSharedMap(); // every restart is a new map
@@ -312,11 +345,25 @@ function present(run: Run, result: MoveResult): void {
   if (result.kind === "ignored") return;
   run.renderer.sync();
   run.renderer.feedback(result);
+  if (run.afterTutorial) return presentTutorial(run, run.afterTutorial, result);
   popChange(run);
   updateHud(run);
   if (!run.game.finished) return;
   playEffect("finish");
   showFinish(run);
+}
+
+/** Time to see the runner cheer behind the finish line. */
+const CHEER_MS = 1800;
+
+/** No penalties and no result, only the next tip. */
+function presentTutorial({ game }: Run, next: () => void, result: MoveResult): void {
+  const tip = tipAfter(result, game);
+  if (tip) showTip(tip);
+  if (!game.finished) return;
+  playEffect("finish");
+  const here = visit;
+  window.setTimeout(() => here === visit && leaveTutorial(next), CHEER_MS);
 }
 
 /** Tell the player at once what a mistake cost, or that the multiplier went up. */
@@ -364,7 +411,7 @@ const input = new LetterInput(
 );
 input.attach(window);
 
-const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, openBoards, () => openMenu());
+const startScreen = new StartScreen($("menu"), () => stage, (mode) => (mode === "score" ? startScore() : startEasy(mode)), openReading, openBoards, () => startTutorial(openMenu), () => openMenu());
 const boards = new BoardsScreen(
   $("boards"),
   (article) => {
@@ -384,7 +431,7 @@ $("reading-start").addEventListener("click", () => {
   if (article) void startRanked((ticket) => startArticle(article, ticket));
 });
 $("result-again").addEventListener("click", () => reading && openReading(reading));
-$("run-menu").addEventListener("click", () => openMenu());
+$("run-menu").addEventListener("click", () => (run?.afterTutorial ? restart() : openMenu()));
 for (const id of ["reading-menu", "result-menu"]) $(id).addEventListener("click", () => openMenu(reading?.level));
 
 const copyMapButton = $("copy-map") as HTMLButtonElement;
@@ -435,11 +482,12 @@ function tick(now: number): void {
 }
 requestAnimationFrame(tick);
 
-// A shared link opens its own map; anything else starts on the menu.
+// A shared link opens its own map; anything else starts on the menu. New players get the tutorial first.
 const sharedSeed = seedFromUrl(location.href);
 tickets.fill();
-if (sharedSeed === null) openMenu();
-else startEasy("race", sharedSeed);
+const open = () => (sharedSeed === null ? openMenu() : startEasy("race", sharedSeed));
+if (tutorialSeen()) open();
+else startTutorial(open);
 
 // Exposed for debugging in the browser console (dev server only).
 if (import.meta.env.DEV) {
