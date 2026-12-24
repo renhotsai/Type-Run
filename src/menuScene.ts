@@ -4,6 +4,7 @@ import { Motion } from "./motion";
 import { PROPS, ROW, coolerGeometry, edges, holedRoofGeometry, roofGeometry, roofMaterials, shaftGeometry } from "./props";
 import { running, standing } from "./runner";
 import { box, build, post } from "./shapes";
+import { playSteps } from "./sound";
 import type { Shot, Stage } from "./stage";
 
 /** What waits on a lane behind its letter. */
@@ -205,7 +206,9 @@ export class MenuScene {
     const { runner } = stage;
     motion.advance(dt);
     const { x, z } = motion.position;
+    const before = this.phase;
     this.phase += motion.speed * dt * 3.1;
+    playSteps(before, this.phase);
     runner.take(motion.moving ? running(this.phase, 0.5) : standing(now / 1000), dt, motion.moving ? 26 : 12);
     const yaw = motion.moving ? -Math.atan2(motion.heading.x, -motion.heading.z) * 0.7 : 0;
     this.turn += (yaw - this.turn) * (1 - Math.exp(-16 * dt));

@@ -97,4 +97,11 @@ In an article run:
 | `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |
 | `api/`, `server/vercel.ts` | Vercel Functions around it. Files they load import each other with `.js`, as Node needs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
+| `src/sound.ts`, `src/effects.ts`, `src/soundSettings.ts` | Music, the sounds of a run (made with Web Audio, no files), and the two switches |
 | `src/render.ts` | 3D renderer; it only reads the game state and never blocks input |
+
+## Credits
+
+"Funkorama" by Kevin MacLeod (incompetech.com), licensed under
+[Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Shortened (without the
+quiet intro), made quieter and compressed for the game: `src/audio/funkorama.mp3`.

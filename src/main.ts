@@ -18,6 +18,7 @@ import { Renderer, restartAnimation } from "./render";
 import { SCORE_BOARD, costOf } from "./replay";
 import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
+import { mountSound, playEffect } from "./sound";
 import { Stage } from "./stage";
 import { rememberTutorial, tipAfter, tipAt, tutorialCourse, tutorialSeen } from "./tutorial";
 import { StartScreen, type EasyMode } from "./startScreen";
@@ -25,6 +26,7 @@ import { StartScreen, type EasyMode } from "./startScreen";
 const $ = (id: string) => document.getElementById(id)!;
 // Registered first (capture phase) so the unlocking key never reaches the game.
 mountKeyboardGate(window, $("keyboard-gate"), $("keyboard-gate-copy") as HTMLButtonElement);
+mountSound({ music: $("sound-music"), effects: $("sound-effects") });
 
 const stat = {
   time: $("stat-time"),
@@ -346,7 +348,9 @@ function present(run: Run, result: MoveResult): void {
   if (run.afterTutorial) return presentTutorial(run, run.afterTutorial, result);
   popChange(run);
   updateHud(run);
-  if (run.game.finished) showFinish(run);
+  if (!run.game.finished) return;
+  playEffect("finish");
+  showFinish(run);
 }
 
 /** Time to see the runner cheer behind the finish line. */
@@ -371,6 +375,7 @@ function popChange({ game, mode, shown }: Run): void {
     else text = score < shown.score ? `−${shown.score - score}` : "Oops!"; // nothing left to take
   } else if (mode === "score" && multiplier > shown.multiplier) {
     text = `×${multiplier}!`;
+    playEffect("combo");
   }
   Object.assign(shown, { mistakes: game.mistakes, score, multiplier });
   if (!text) return;

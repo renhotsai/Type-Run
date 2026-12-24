@@ -262,14 +262,26 @@ body {
   #run.started .guide, #run.started .run-foot .help { display: none; }
   /* Or it would cover the end of a long text. */
   .board:has(.run-text:not([hidden])) ~ .run-foot .help { display: none; }
-  .run-foot { width: auto; right: auto; left: 16px; }
+  .run-foot { width: auto; right: auto; left: 16px; bottom: 64px; }
   .run-foot .help { max-width: 230px; }
 }
 @media (max-width: 900px) {
-  .run-foot { left: auto; right: 16px; }
-  .run-text { top: auto; bottom: 16px; width: min(270px, calc(100vw - 180px)); padding: 12px 16px; }
+  .run-foot { left: auto; right: 16px; bottom: 16px; }
+  .run-text { top: auto; bottom: 64px; width: min(270px, calc(100vw - 180px)); padding: 12px 16px; }
   .run-text p { font-size: 15px; }
 }
+
+/* On every screen, in the corner that the runs leave free. */
+.sound { position: fixed; z-index: 7; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.sound button { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 10px; background: var(--glass); color: #fff; font: 700 14px Rubik, system-ui, sans-serif; cursor: pointer; }
+.sound button:hover { background: #33406b; }
+.sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound button[aria-pressed="false"] { color: #aab3cf; }
+.sound [aria-pressed="true"] .off { display: none; }
+/* Who made the music, on the start screen only. */
+.credit { margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--glass); color: #dfe4f2; font-size: 13px; }
+.credit a { color: #fff; }
+#menu[hidden] ~ .sound .credit { display: none; }
 
 /* All the leaderboards, from the start screen. */
 #boards h2 { text-align: center; }
@@ -420,4 +432,4 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 .plain .menu-name { font-weight: 700; font-size: 18px; }
 .menu-back { position: absolute; z-index: 1; top: 20px; left: 20px; background: var(--glass); }
 /* Below the title, which needs the whole width. */
-@media (max-width: 1000px) { .menu-back { top: auto; bottom: 20px; } .plain ~ .menu-back { top: 27%; bottom: auto; } }
+@media (max-width: 1000px) { .menu-back { top: auto; bottom: 100px; } .plain ~ .menu-back { top: 27%; bottom: auto; } }
