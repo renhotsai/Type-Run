@@ -361,6 +361,7 @@ function presentTutorial({ game }: Run, next: () => void, result: MoveResult): v
   const tip = tipAfter(result, game);
   if (tip) showTip(tip);
   if (!game.finished) return;
+  playEffect("finish");
   const here = visit;
   window.setTimeout(() => here === visit && leaveTutorial(next), CHEER_MS);
 }
