@@ -52,6 +52,13 @@ function makeStage(): Stage | null {
   }
 }
 
+// Phones only get the notice, so a tap on it plays a little: the browser allows sound from then on.
+$("keyboard-gate").addEventListener("click", (e) => {
+  $("keyboard-gate-tap").classList.add("done");
+  if ((e.target as Element).closest("button, a")) playEffect("combo");
+  else if (!stage || stage.hop()) playEffect("jump");
+});
+
 interface Run {
   game: Game;
   renderer: Renderer;

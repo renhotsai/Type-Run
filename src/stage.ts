@@ -20,6 +20,7 @@ import { Dust } from "./dust";
 import { Labels } from "./labels";
 import { Runner } from "./runner";
 import { COLORS, box, build, cone, post, softBox, type Part } from "./shapes";
+import { playEffect } from "./sound";
 
 const BLOCK_LENGTH = 26;
 const BLOCKS = 4;
@@ -38,6 +39,8 @@ export interface Shot {
   minAspect: number;
 }
 export const RUN_SHOT: Shot = { height: 4.9, back: 4.3, ahead: 3.9, up: 0, minAspect: 1.05 };
+
+const HOP_SECONDS = 0.45;
 
 /**
  * The city, the light and the camera. There is one for the whole visit, since
@@ -66,6 +69,9 @@ export class Stage {
   /** Seconds per frame, averaged. */
   private pace = 1 / 60;
   private reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+  /** Seconds into a jump on the spot. */
+  private hopping = Infinity;
 
   /** Throws when the browser has no WebGL. */
   constructor(private host: HTMLElement) {
@@ -142,6 +148,7 @@ export class Stage {
     this.watchPace(dt);
     if (this.resized) this.resize();
     this.aim();
+    this.moveHop(dt);
     const { x, z } = this.eye;
     const { height, back, ahead, up } = this.shot;
     this.camera.position.set(x, height, z + back);
@@ -157,6 +164,25 @@ export class Stage {
       block.position.z = -n * BLOCK_LENGTH;
     });
     this.gl.render(this.scene, this.camera);
+  }
+
+  /** The runner jumps on the spot, for whoever taps the notice on a phone. False while still in the air. */
+  hop(): boolean {
+    if (this.hopping < HOP_SECONDS) return false;
+    this.hopping = 0;
+    return true;
+  }
+
+  /** On top of where the view has put the runner in this frame. */
+  private moveHop(dt: number): void {
+    if (this.hopping >= HOP_SECONDS) return;
+    this.hopping += Math.min(dt, 0.05);
+    const t = Math.min(1, this.hopping / HOP_SECONDS);
+    const { position } = this.runner.root;
+    position.y += 0.55 * 4 * t * (1 - t);
+    if (t < 1) return;
+    this.dust.burst(position.x, position.z);
+    playEffect("land");
   }
 
   /** The view opens up a little at speed, and enough to fit the roof in a narrow window. */

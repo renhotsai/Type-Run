@@ -9,16 +9,21 @@ let music: HTMLAudioElement | null = null;
 let retryAt = 0;
 let context: AudioContext | null = null;
 let effects: Effects | null = null;
+/** Set by the first key or tap; the effects take a moment to start, and what it causes should be heard. */
+let wokenAt = -Infinity;
+const WAKE_MS = 300;
 
 /** Browsers only allow sound after the player did something, so this runs on every key and click. */
 function wake(): void {
-  if (document.hidden || document.documentElement.classList.contains("keyboard-locked")) return;
+  if (document.hidden) return;
   if (settings.music) startMusic();
   if (!settings.effects) return;
   try {
     context ??= new AudioContext();
     effects ??= new Effects(context);
-    if (context.state !== "running") context.resume().catch(() => {});
+    if (context.state === "running") return;
+    wokenAt = performance.now();
+    context.resume().catch(() => {});
   } catch {
     // the game goes on without it
   }
@@ -45,7 +50,7 @@ function startMusic(): void {
 }
 
 export function playEffect(effect: Effect): void {
-  if (settings.effects && context?.state === "running") effects?.play(effect);
+  if (settings.effects && (context?.state === "running" || performance.now() - wokenAt < WAKE_MS)) effects?.play(effect);
 }
 
 /** A foot touches the ground every half turn of the run cycle. */
