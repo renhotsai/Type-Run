@@ -1,8 +1,8 @@
 /** Points for every row forward, before the combo multiplier. */
 export const POINTS_PER_ROW = 10;
-/** What a mistake costs: points in Score, time in Race. A hole costs its keyboard lock instead. */
+/** What a mistake costs: points in Score, time in Race. A hole or a crash costs its keyboard lock instead. */
 export const MISTAKE_POINTS = 10;
-export const MISTAKE_MS = 1000;
+export const MISTAKE_MS = 500;
 /** Length of a Score run. */
 export const SCORE_RUN_MS = 60_000;
 

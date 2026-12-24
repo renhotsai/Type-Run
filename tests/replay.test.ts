@@ -4,7 +4,7 @@ import { ARTICLES } from "../src/articles";
 import { Game, type KeyPress } from "../src/game";
 import { generateScoreMap } from "../src/generator";
 import { mapCourse } from "../src/map";
-import { SCORE_BOARD, costOf, isBoard, replay, rulesVersion } from "../src/replay";
+import { RULES_VERSION, SCORE_BOARD, costOf, isBoard, replay } from "../src/replay";
 import { SCORE_RUN_MS } from "../src/scoring";
 import { playThrough } from "./runner";
 
@@ -30,7 +30,7 @@ describe("replay", () => {
   it("agrees with a game that was updated every frame, whatever keys were hit", () => {
     const keys = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ ,."];
     let falls = 0;
-    let jumpFails = 0;
+    let crashes = 0;
     for (let seed = 0; seed < 20; seed++) {
       const clock = { t: 1234 };
       const game = newGame(SCORE_BOARD, seed, () => clock.t);
@@ -42,13 +42,13 @@ describe("replay", () => {
         game.handleLetter(i % 5 && targets.length ? targets[(i + seed) % targets.length].tile.letter : keys[(i * 13) % keys.length]);
       }
       falls += game.stats.falls;
-      jumpFails += game.stats.jumpFails;
+      crashes += game.stats.crashes;
       const again = replay(SCORE_BOARD, seed, game.log)!;
       expect(again.player).toEqual(game.player);
       expect({ ...again.stats, startedAt: 0, finishedAt: 0 }).toEqual({ ...game.stats, startedAt: 0, finishedAt: 0 });
     }
     expect(falls).toBeGreaterThan(0);
-    expect(jumpFails).toBeGreaterThan(0);
+    expect(crashes).toBeGreaterThan(0);
   });
 
   it("counts a jump that failed before time was up, even without a frame in between", () => {
@@ -62,7 +62,7 @@ describe("replay", () => {
     }
     game.update(SCORE_RUN_MS + 1000);
     expect(game.finished).toBe(true);
-    expect(game.stats.jumpFails).toBe(1);
+    expect(game.stats.crashes).toBe(1);
   });
 
   it("refuses logs that aren't a whole run", () => {
@@ -89,12 +89,12 @@ describe("replay", () => {
     expect(isBoard("easy")).toBe(false);
   });
 
-  it("keeps results of this version comparable (a failure here means: raise the version of that board)", () => {
+  it("keeps results of this version comparable (a failure here means: raise RULES_VERSION)", () => {
     const boards = [SCORE_BOARD, ...ARTICLES.map((a) => a.id)];
     const results = boards.map((board) => {
       const { log } = run(board, 42);
-      return `${board} v${rulesVersion(board)} ${costOf(board, replay(board, 42, log)!)} ${log.length} ${log.slice(0, 12).map((p) => p.key).join("")}`;
+      return `${board} ${costOf(board, replay(board, 42, log)!)} ${log.length} ${log.slice(0, 12).map((p) => p.key).join("")}`;
     });
-    expect(results).toMatchSnapshot();
+    expect({ version: RULES_VERSION, results }).toMatchSnapshot();
   });
 });

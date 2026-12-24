@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArticleCourse } from "../src/articleCourse";
 import { ARTICLES, wordCount } from "../src/articles";
-import { Game, TRAP_LOCK_MS } from "../src/game";
+import { CRASH_LOCK_MS, Game, TRAP_LOCK_MS } from "../src/game";
 import { isBarrier } from "../src/map";
 import type { Target } from "../src/types";
 
@@ -259,13 +259,15 @@ describe("ArticleCourse", () => {
     const before = s.course.written.length;
     s.game.handleLetter(s.target.tile.letter);
     s.clock.t += s.course.jumpWindowMs + 1;
-    expect(s.game.update()?.kind).toBe("jump-fail");
+    expect(s.game.update()?.kind).toBe("crash");
     expect(s.course.written).toHaveLength(before);
     const next = TEXT[at + 1].toUpperCase();
     expect(s.course.jumpKey(s.target.tile)).toBe(next);
+    s.clock.t += CRASH_LOCK_MS;
     s.game.handleLetter(s.target.tile.letter);
-    expect(s.game.handleLetter("Z")).toMatchObject({ kind: "jump-fail", reason: "wrong-key" });
+    expect(s.game.handleLetter("Z")).toMatchObject({ kind: "crash", reason: "wrong-key" });
     expect(s.course.written).toHaveLength(before);
+    s.clock.t += CRASH_LOCK_MS;
     s.game.handleLetter(s.target.tile.letter);
     expect(s.game.handleLetter(next).kind).toBe("move");
     expect(s.course.written.slice(before)).toMatchObject([{}, { char: TEXT[at + 1], kind: "correct" }]);

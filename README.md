@@ -31,9 +31,9 @@ A browser's first visit starts with a short tutorial track instead of the menu: 
 
 ## Scoring
 
-- **Race**: your time, plus 1 second for every mistake: a typo, a key that is on no tile in reach, or a failed jump.
+- **Race**: your time, plus half a second for every mistake: a typo, or a key that is on no tile in reach.
 - **Score**: 10 points for every row forward, times the combo multiplier: ×1.2 from 5 steps forward in a row, ×1.5 from 10, ×1.8 from 20, ×2 from 30. A mistake costs 10 points and the combo. Steps to the side earn nothing and keep the combo.
-- Falling into a hole ends the combo and locks the keyboard for 3 seconds. It adds no penalty on top.
+- Falling into a hole ends the combo and locks the keyboard for 2 seconds. It adds no penalty on top. A crash does the same for 1 second: a failed hurdle jump, or a wrong key with a pipe or wall straight ahead.
 
 ## Leaderboard
 
@@ -41,7 +41,7 @@ Every article has a board (best time), and so has Easy Score (most points). Easy
 
 - A ranked run takes its map from a ticket the server gave out before, signed and good for one posted run. Without one (offline, say) the game plays as usual but the run can't be posted.
 - The game posts the keys and their times, not the result. The server plays them again with the same code (`src/replay.ts`) and ranks what comes out. That stops made-up results, not programs that play.
-- Changing rules, points, map generation or article texts? Raise the version of the boards it affects in `src/replay.ts`, which starts them anew. A test fails as a reminder.
+- Changing rules, points, map generation or article texts? Raise `RULES_VERSION` in `src/replay.ts`, which starts new boards. A test fails as a reminder.
 - It runs on two Vercel Functions (`api/`) and a Neon Postgres database, found through `DATABASE_URL`. The tables are created on first use. Previews and production share the database but not the results.
 - `npm run dev` serves no `api/`, so the game runs as if offline there.
 
@@ -60,8 +60,8 @@ npm run build    # type check + production build
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
 - Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
-- Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 3 seconds, timer still running.
-- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump and you stay put.
+- Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 2 seconds, timer still running.
+- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump: you crash into the hurdle and stay put, dizzy for 1 second.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing. Both stay in the same mode.
 

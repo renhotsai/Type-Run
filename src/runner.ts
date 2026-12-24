@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type BufferGeometry } from "three";
+import { CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry, type BufferGeometry } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const HOODIE = "#e23d3d";
@@ -63,6 +63,7 @@ export class Runner {
   private head = new Group();
   private legs = [limb(0.075, LEG, PANTS), limb(0.075, LEG, PANTS)];
   private arms = [limb(0.055, ARM, HOODIE), limb(0.055, ARM, HOODIE)];
+  private stars = new Group();
   private now: Pose = { ...STAND };
 
   constructor() {
@@ -80,6 +81,13 @@ export class Runner {
     hair.rotation.x = 0.45;
     this.head.add(face, hair);
     this.torso.add(chest, bag, this.head);
+
+    const geometry = starGeometry();
+    const gold = new MeshBasicMaterial({ color: "#ffd23f", side: DoubleSide });
+    for (let i = 0; i < 4; i++) this.stars.add(new Mesh(geometry, gold));
+    this.stars.position.y = 0.48;
+    this.stars.visible = false;
+    this.head.add(this.stars);
 
     this.legs.forEach((leg, i) => {
       leg.upper.position.x = i ? 0.085 : -0.085;
@@ -104,6 +112,17 @@ export class Runner {
     const share = 1 - Math.exp(-rate * dt);
     for (const joint of Object.keys(target) as Array<keyof Pose>) this.now[joint] += (target[joint] - this.now[joint]) * share;
     this.apply();
+  }
+
+  /** Stars circling over the head; null takes them away. */
+  seeStars(seconds: number | null): void {
+    this.stars.visible = seconds !== null;
+    if (seconds === null) return;
+    this.stars.children.forEach((star, i) => {
+      const angle = seconds * 6 + (i * Math.PI * 2) / this.stars.children.length;
+      star.position.set(0.34 * Math.cos(angle), 0.03 * Math.sin(angle * 2), 0.34 * Math.sin(angle));
+      star.rotation.z = seconds * 4 + i;
+    });
   }
 
   private apply(): void {
@@ -169,6 +188,40 @@ export function sidestep(phase: number, side: number): Pose {
 export function standing(time: number): Pose {
   const breath = Math.sin(time * 2.6);
   return pose({ hip: HIP_HEIGHT - 0.01 + 0.008 * breath, torso: -0.08 + 0.02 * breath, armL: 0.05 * breath, armR: -0.05 * breath });
+}
+
+/** Staggering on the spot with a rolling head and arms out for balance. */
+export function dizzy(seconds: number): Pose {
+  const sway = Math.sin(seconds * 9);
+  const roll = Math.cos(seconds * 9);
+  return pose({
+    hip: HIP_HEIGHT - 0.08 + 0.02 * roll,
+    torso: -0.1 + 0.16 * roll,
+    head: 0.25 * roll,
+    legL: 0.25 + 0.2 * sway,
+    kneeL: -0.5,
+    legR: 0.25 - 0.2 * sway,
+    kneeR: -0.5,
+    spreadL: 0.22,
+    spreadR: 0.22,
+    armL: 0.3 * sway,
+    armR: -0.3 * sway,
+    elbowL: 0.5,
+    elbowR: 0.5,
+    outL: 0.8 + 0.35 * sway,
+    outR: 0.8 - 0.35 * sway,
+  });
+}
+
+function starGeometry(): ShapeGeometry {
+  const shape = new Shape();
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 ? 0.055 : 0.125;
+    const angle = (i * Math.PI) / 5 + Math.PI / 2;
+    if (i) shape.lineTo(radius * Math.cos(angle), radius * Math.sin(angle));
+    else shape.moveTo(radius * Math.cos(angle), radius * Math.sin(angle));
+  }
+  return new ShapeGeometry(shape);
 }
 
 function part(geometry: BufferGeometry, color: string): Mesh {

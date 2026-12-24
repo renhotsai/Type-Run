@@ -3,9 +3,12 @@ import { MISTAKE_MS, MISTAKE_POINTS, pointsFor } from "./scoring.js";
 import type { Course, Direction, FloorTile, PlayerState, SpecialAction, Target } from "./types.js";
 
 /** Keyboard lock after falling into a trap hole. The run timer keeps going. */
-export const TRAP_LOCK_MS = 3000;
+export const TRAP_LOCK_MS = 2000;
+/** The same while the runner is dizzy from a crash. */
+export const CRASH_LOCK_MS = 1000;
 
-export type JumpFail = { kind: "jump-fail"; reason: "wrong-key" | "timeout"; tile: FloorTile };
+/** Into a hurdle after a failed jump, or into a pipe or wall straight ahead by a wrong key. */
+export type Crash = { kind: "crash"; reason: "wrong-key" | "timeout" | "obstacle"; tile: FloorTile };
 
 export type TimeUp = { kind: "time-up" };
 
@@ -23,7 +26,7 @@ export type MoveResult =
     }
   | { kind: "fall"; tile: FloorTile }
   | { kind: "jump-start"; tile: FloorTile }
-  | JumpFail
+  | Crash
   | TimeUp;
 
 /** A key that counted, and when: milliseconds after the first one. */
@@ -34,10 +37,10 @@ export interface KeyPress {
 
 export interface RunStats {
   moves: number;
-  /** Letters that matched no target. Failed jumps are counted separately. */
+  /** Letters that matched no target. Those that ended in a crash are counted there. */
   misses: number;
   falls: number;
-  jumpFails: number;
+  crashes: number;
   startedAt: number | null;
   finishedAt: number | null;
 }
@@ -45,7 +48,7 @@ export interface RunStats {
 /**
  * Pure game logic, no DOM. Position updates immediately on a correct letter
  * (design doc §5.4); rendering animates afterwards and never gates input.
- * Only a trap hole locks input.
+ * Only a trap hole and a crash lock input.
  */
 export class Game {
   player!: PlayerState;
@@ -69,7 +72,7 @@ export class Game {
   reset(): void {
     const start = this.course.restart();
     this.player = { x: start.x, y: start.y, score: 0, combo: 0, bestCombo: 0 };
-    this.stats = { moves: 0, misses: 0, falls: 0, jumpFails: 0, startedAt: null, finishedAt: null };
+    this.stats = { moves: 0, misses: 0, falls: 0, crashes: 0, startedAt: null, finishedAt: null };
     this.log = [];
     this.jump = null;
     this.lockedUntil = -Infinity;
@@ -86,8 +89,9 @@ export class Game {
     return startedAt === null ? 0 : (finishedAt ?? this.now()) - startedAt;
   }
 
+  /** What costs time or points. Falls and crashes cost their keyboard lock instead. */
   get mistakes(): number {
-    return this.stats.misses + this.stats.jumpFails + this.course.typos;
+    return this.stats.misses + this.course.typos;
   }
 
   /** The result of a Race: time with the penalties added. */
@@ -96,7 +100,7 @@ export class Game {
   }
 
   private get rightKeys(): number {
-    return this.log.length - this.mistakes - this.stats.falls;
+    return this.log.length - this.mistakes - this.stats.falls - this.stats.crashes;
   }
 
   /** Right keys out of all keys, 0 to 1. */
@@ -125,19 +129,20 @@ export class Game {
   }
 
   /** Call every frame: ends the run when time is up, and fails a pending jump once its time window has passed. */
-  update(at = this.now()): JumpFail | TimeUp | null {
+  update(at = this.now()): Crash | TimeUp | null {
     const { startedAt } = this.stats;
     if (this.timeLimitMs !== null && startedAt !== null && !this.finished && at - startedAt >= this.timeLimitMs) {
       const end = startedAt + this.timeLimitMs;
       // A jump that failed before the end counts, even when no frame came in between.
-      if (this.jump && end - this.jump.startedAt > this.course.jumpWindowMs) this.failJump(this.jump.target.tile, "timeout");
+      if (this.jump && end - this.jump.startedAt > this.course.jumpWindowMs) this.crash(this.jump.target.tile, "timeout", end);
       this.stats.finishedAt = end;
       this.jump = null;
       this.refreshTargets();
       return { kind: "time-up" };
     }
     if (!this.jump || at - this.jump.startedAt <= this.course.jumpWindowMs) return null;
-    return this.failJump(this.jump.target.tile, "timeout");
+    // Counted from the moment time ran out, not from when a frame noticed.
+    return this.crash(this.jump.target.tile, "timeout", this.jump.startedAt + this.course.jumpWindowMs);
   }
 
   /** The outcome depends only on the keys and `at`, never on how often update() ran in between. */
@@ -148,16 +153,19 @@ export class Game {
     this.stats.startedAt ??= at;
     const expired = this.update(at);
     if (expired?.kind === "time-up") return expired;
+    if (at < this.lockedUntil) return { kind: "ignored" }; // still dizzy from a jump that just failed
     this.log.push({ key: letter, at: at - this.stats.startedAt });
 
     if (this.jump) {
       const { target } = this.jump;
       const second = this.course.jumpKey(target.tile) ?? target.tile.letter;
-      return second === letter ? this.moveTo(target, at) : this.failJump(target.tile, "wrong-key");
+      return second === letter ? this.moveTo(target, at) : this.crash(target.tile, "wrong-key", at);
     }
 
     const target = this.targets.find((t) => t.tile.letter === letter);
     if (!target) {
+      const ahead = this.targets.find((t) => t.direction === "forward")?.tile;
+      if (ahead?.obstacle?.type === "low_barrier" || ahead?.obstacle?.type === "wall") return this.crash(ahead, "obstacle", at);
       this.stats.misses++;
       this.punish();
       return { kind: "miss", letter };
@@ -169,7 +177,7 @@ export class Game {
       // logical position never changes.
       this.stats.falls++;
       this.player.combo = 0;
-      this.lockedUntil = at + (this.course.trapLockMs ?? TRAP_LOCK_MS);
+      this.lock(at, TRAP_LOCK_MS);
       this.course.fell(target);
       return { kind: "fall", tile };
     }
@@ -202,11 +210,16 @@ export class Game {
     return { kind: "move", letter, direction, from, action: tile.obstacle?.action ?? "none", finished };
   }
 
-  private failJump(tile: FloorTile, reason: JumpFail["reason"]): JumpFail {
+  private crash(tile: FloorTile, reason: Crash["reason"], at: number): Crash {
     this.jump = null;
-    this.stats.jumpFails++;
-    this.punish();
-    return { kind: "jump-fail", reason, tile };
+    this.stats.crashes++;
+    this.player.combo = 0;
+    this.lock(at, CRASH_LOCK_MS);
+    return { kind: "crash", reason, tile };
+  }
+
+  private lock(at: number, ms: number): void {
+    if (!this.course.neverLocks) this.lockedUntil = at + ms;
   }
 
   private punish(): void {

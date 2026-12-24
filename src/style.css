@@ -37,17 +37,17 @@ body {
 .stage canvas { display: block; width: 100%; height: 100%; }
 #run { position: fixed; inset: 0; overflow: hidden; }
 .viewport { position: absolute; inset: 0; }
-.viewport.miss::before { animation: miss 260ms ease-out; }
+.viewport.miss::before { animation: miss 550ms ease-out; }
 .viewport::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 3;
-  box-shadow: inset 0 0 0 10px var(--miss), inset 0 0 90px var(--miss);
+  box-shadow: inset 0 0 0 12px var(--miss), inset 0 0 90px var(--miss);
   opacity: 0;
   pointer-events: none;
 }
-@keyframes miss { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes miss { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 
 .hud {
   position: absolute;
@@ -148,7 +148,7 @@ body {
 }
 .lock-badge[hidden] { display: none; }
 
-/* What just happened to the result: "+1 s", "−10", "×1.5!". Behind the player, so it never covers the next letters. */
+/* What just happened to the result: "+0.5 s", "−10", "×1.5!". Behind the player, so it never covers the next letters. */
 .pop {
   position: absolute;
   bottom: 9%;

@@ -85,8 +85,8 @@ export interface Course {
   targetsFrom(pos: Point): Target[];
   /** How long the player has for the second key of a jump. */
   readonly jumpWindowMs: number;
-  /** How long a fall into a hole locks the keyboard, when not the usual time. */
-  readonly trapLockMs?: number;
+  /** Falls and crashes play out, but the keyboard stays unlocked. */
+  readonly neverLocks?: boolean;
   /** The second key to jump a ×2 barrier, null for its own letter again. */
   jumpKey(barrier: FloorTile): string | null;
   /** The player landed. Returns true when that ends the run. */

@@ -63,7 +63,7 @@ describe("points", () => {
 });
 
 describe("race time", () => {
-  it("adds a second per missed key and failed jump", () => {
+  it("adds half a second per missed key", () => {
     const { game, clock, forward } = lane(4);
     forward(1);
     game.handleLetter("X");
@@ -73,7 +73,7 @@ describe("race time", () => {
     expect(game.finished).toBe(true);
     clock.t = 9000;
     expect(game.elapsedMs).toBe(5000);
-    expect(game.raceMs).toBe(7000);
+    expect(game.raceMs).toBe(6000);
     expect(game.accuracy).toBe(3 / 5);
     expect(game.cpm).toBe(36);
   });
