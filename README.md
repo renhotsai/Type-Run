@@ -69,7 +69,7 @@ In an article run:
 
 - The whole course is laid before you start, so you can read ahead. Every key takes you one row forward: ahead left, straight or ahead right. At the edge there are only two ways.
 - One of the letters within reach is the next one in the article, always so if you make no mistakes. After a typo it can be out of reach from the edge, and costs you another. A wrong one still moves you on and leaves a typo.
-- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. After a comma or period the space is a row of its own. A wrong one still lets you past and leaves a typo.
+- At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. After a comma or period the space is a row of its own. A wrong one still lets you past and leaves a typo, which you only hear about in the result.
 - The wrong letters are the keys around the right one on the keyboard: A, D, W or X around S.
 - A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals are filled in.
 - Esc goes back to the article to start over.

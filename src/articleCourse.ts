@@ -79,6 +79,10 @@ export class ArticleCourse implements Course {
     return this.written.filter((w) => w.kind === "wrong").length;
   }
 
+  get quietTypos(): number {
+    return this.written.filter((w) => w.kind === "wrong" && w.char in WORD_END).length;
+  }
+
   /** Index in the text of the next character to type; its length at the end. */
   get next(): number {
     return this.pos.y === this.map.finish.y ? this.text.length : this.charAtRow[this.pos.y + 1];

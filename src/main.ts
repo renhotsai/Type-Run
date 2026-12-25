@@ -191,7 +191,7 @@ function startRun(
   $("stat-time-label").textContent = mode === "score" ? "Time left" : "Time";
   for (const el of document.querySelectorAll<HTMLElement>("[data-mode]")) el.hidden = el.dataset.mode !== mode;
   $("guide-note").textContent = writing
-    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo. Every mistake adds half a second, and crashing into a hurdle makes you dizzy for 1 second."
+    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo that counts at the finish. Every mistake adds half a second, and crashing into a hurdle makes you dizzy for 1 second."
     : mode === "score"
       ? "Every row forward is 10 points. Keep a clean streak going for up to ×2! A mistake costs 10 points and your combo, and a crash makes you dizzy for 1 second."
       : "Get to the finish, fast! Every mistake adds half a second, and a crash makes you dizzy for 1 second. So don't just mash!";
@@ -248,8 +248,8 @@ function updateHud({ game, mode, writing }: Run): void {
     stat.score.textContent = String(game.player.score);
     stat.combo.textContent = `${game.player.combo} ×${comboMultiplier(game.player.combo)}`;
   } else {
-    stat.time.textContent = seconds(game.raceMs);
-    stat.penalty.textContent = `+${penalty(game.mistakes)} s`;
+    stat.time.textContent = seconds(game.elapsedMs + game.openMistakes * MISTAKE_MS);
+    stat.penalty.textContent = `+${penalty(game.openMistakes)} s`;
   }
   stat.progress.textContent = writing
     ? percent(writing.course.progress)
@@ -373,14 +373,14 @@ function popChange({ game, mode, shown }: Run): void {
   const { score, combo } = game.player;
   const multiplier = comboMultiplier(combo);
   let text = "";
-  if (game.mistakes > shown.mistakes) {
-    if (mode === "race") text = `+${penalty(game.mistakes - shown.mistakes)} s`;
+  if (game.openMistakes > shown.mistakes) {
+    if (mode === "race") text = `+${penalty(game.openMistakes - shown.mistakes)} s`;
     else text = score < shown.score ? `−${shown.score - score}` : "Oops!"; // nothing left to take
   } else if (mode === "score" && multiplier > shown.multiplier) {
     text = `×${multiplier}!`;
     playEffect("combo");
   }
-  Object.assign(shown, { mistakes: game.mistakes, score, multiplier });
+  Object.assign(shown, { mistakes: game.openMistakes, score, multiplier });
   if (!text) return;
   const pop = $("pop");
   pop.textContent = text;

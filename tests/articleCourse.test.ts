@@ -197,6 +197,7 @@ describe("ArticleCourse", () => {
     expect(s.course.progress).toBe(0);
     s.step(s.target);
     expect(s.course.written).toEqual([{ char: s.written(), kind: "wrong" }]);
+    expect(s.game).toMatchObject({ mistakes: 1, openMistakes: 1 });
     expect(s.written()).toMatch(/^[A-Z]$/); // capital, like the A it replaces
     expect(s.expected()).toBe("L");
   });
@@ -221,6 +222,7 @@ describe("ArticleCourse", () => {
     expect(s.step(s.target)).toMatchObject({ kind: "move", action: s.target.tile.obstacle!.action });
     expect(s.game.player).toMatchObject({ x: s.target.tile.x, y: s.target.tile.y + 1 });
     expect(s.course.written.at(-1)).toEqual({ char: s.target.tile.letter, kind: "wrong" });
+    expect(s.game).toMatchObject({ mistakes: 1, openMistakes: 0 }); // only told in the result
     expect(s.expected()).toBe("G"); // on to the next word
   });
 

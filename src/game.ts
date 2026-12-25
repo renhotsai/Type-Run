@@ -94,6 +94,11 @@ export class Game {
     return this.stats.misses + this.course.typos;
   }
 
+  /** The mistakes to show during the run; the result counts them all. */
+  get openMistakes(): number {
+    return this.mistakes - this.course.quietTypos;
+  }
+
   /** The result of a Race: time with the penalties added. */
   get raceMs(): number {
     return this.elapsedMs + this.mistakes * MISTAKE_MS;

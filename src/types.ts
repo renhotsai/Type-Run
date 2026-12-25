@@ -80,6 +80,8 @@ export interface Course {
   readonly rows: number;
   /** Wrong keys that still let the player through. */
   readonly typos: number;
+  /** The typos the player isn't told about until the result: wrong obstacles, which are passed all the same. */
+  readonly quietTypos: number;
   isFinishLine(tile: FloorTile): boolean;
   /** Legal next steps from the player's position, each with its own key. */
   targetsFrom(pos: Point): Target[];
