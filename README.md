@@ -59,7 +59,7 @@ npm run build    # type check + production build
 - Enter plays, from the main menu. Then type the letter on a lane (or click it) to pick a difficulty, then an article. Esc goes back.
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
-- Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
+- Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle, in Easy only.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 2 seconds, timer still running.
 - Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump: you fall off the hurdle backwards and stay put, dizzy for 1 second.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
