@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type BufferGeometry } from "three";
+import { CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry, type BufferGeometry } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const HOODIE = "#e23d3d";
@@ -35,7 +35,6 @@ export type Pose = typeof STAND;
 const pose = (changes: Partial<Pose>): Pose => ({ ...STAND, ...changes });
 
 const POSES = {
-  ready: pose({ hip: 0.46, torso: -0.55, legL: 0.95, kneeL: -1.3, legR: 0.35, kneeR: -1.2, armL: -0.9, armR: -0.9, elbowL: 0.5, elbowR: 0.5 }),
   leap: pose({ torso: -0.3, legL: 1.05, kneeL: -0.7, legR: -0.4, kneeR: -0.7, armL: -0.6, armR: 1.3, outL: 0.5, outR: 0.3 }),
   /** Knees to the chest and arms up, the highest point of a double jump. */
   tuck: pose({ torso: -0.3, head: 0.15, legL: 1.75, kneeL: -2, legR: 1.55, kneeR: -2, armL: 2.3, armR: 2.3, elbowL: 0.4, elbowR: 0.4, outL: 0.6, outR: 0.6 }),
@@ -50,6 +49,8 @@ const POSES = {
   land: pose({ hip: 0.5, torso: -0.35, legL: 0.75, kneeL: -0.9, legR: 0, kneeR: -0.7, armL: -0.3, armR: 0.6, outL: 0.35, outR: 0.35 }),
   reach: pose({ torso: -0.1, legL: 1.2, kneeL: -1.5, legR: -0.2, armL: 2.7, armR: 2.7, elbowL: 0.1, elbowR: 0.1 }),
   fall: pose({ torso: 0.1, legL: 0.6, kneeL: -0.8, legR: -0.3, kneeR: -0.9, armL: 2.8, armR: 2.6, outL: 0.6, outR: 0.6 }),
+  /** On the back with the legs in the air. */
+  tumble: pose({ hip: 0.2, tilt: 1.35, torso: 0.1, head: -0.5, legL: 0.9, kneeL: -0.7, legR: 0.5, kneeR: -0.4, armL: 2.2, armR: 1.9, outL: 0.8, outR: 0.8 }),
   dizzy: pose({ hip: 0.5, torso: -0.6, head: -0.3, legL: 0.6, kneeL: -0.9, legR: 0.3, kneeR: -0.8, armL: 0.6, armR: 0.6, elbowL: 0.3, elbowR: 0.3 }),
   cheer: pose({ torso: 0.08, head: 0.15, armL: 2.8, armR: 2.8, elbowL: 0.1, elbowR: 0.1, outL: 0.45, outR: 0.45 }),
 } satisfies Record<string, Pose>;
@@ -63,6 +64,7 @@ export class Runner {
   private head = new Group();
   private legs = [limb(0.075, LEG, PANTS), limb(0.075, LEG, PANTS)];
   private arms = [limb(0.055, ARM, HOODIE), limb(0.055, ARM, HOODIE)];
+  private stars = new Group();
   private now: Pose = { ...STAND };
 
   constructor() {
@@ -80,6 +82,13 @@ export class Runner {
     hair.rotation.x = 0.45;
     this.head.add(face, hair);
     this.torso.add(chest, bag, this.head);
+
+    const geometry = starGeometry();
+    const gold = new MeshBasicMaterial({ color: "#ffd23f", side: DoubleSide });
+    for (let i = 0; i < 4; i++) this.stars.add(new Mesh(geometry, gold));
+    this.stars.position.y = 0.48;
+    this.stars.visible = false;
+    this.head.add(this.stars);
 
     this.legs.forEach((leg, i) => {
       leg.upper.position.x = i ? 0.085 : -0.085;
@@ -104,6 +113,17 @@ export class Runner {
     const share = 1 - Math.exp(-rate * dt);
     for (const joint of Object.keys(target) as Array<keyof Pose>) this.now[joint] += (target[joint] - this.now[joint]) * share;
     this.apply();
+  }
+
+  /** Stars circling over the head; null takes them away. */
+  seeStars(seconds: number | null): void {
+    this.stars.visible = seconds !== null;
+    if (seconds === null) return;
+    this.stars.children.forEach((star, i) => {
+      const angle = seconds * 6 + (i * Math.PI * 2) / this.stars.children.length;
+      star.position.set(0.34 * Math.cos(angle), 0.03 * Math.sin(angle * 2), 0.34 * Math.sin(angle));
+      star.rotation.z = seconds * 4 + i;
+    });
   }
 
   private apply(): void {
@@ -169,6 +189,57 @@ export function sidestep(phase: number, side: number): Pose {
 export function standing(time: number): Pose {
   const breath = Math.sin(time * 2.6);
   return pose({ hip: HIP_HEIGHT - 0.01 + 0.008 * breath, torso: -0.08 + 0.02 * breath, armL: 0.05 * breath, armR: -0.05 * breath });
+}
+
+/** On top of a rail, arms out, about to lose it. */
+export function balancing(seconds: number): Pose {
+  const sway = Math.sin(seconds * 14);
+  return pose({
+    hip: HIP_HEIGHT - 0.1,
+    torso: -0.2 + 0.08 * sway,
+    legL: 0.5,
+    kneeL: -0.75,
+    legR: 0.3,
+    kneeR: -0.75,
+    outL: 1.35 + 0.35 * sway,
+    outR: 1.35 - 0.35 * sway,
+    elbowL: 0.15,
+    elbowR: 0.15,
+  });
+}
+
+/** Staggering on the spot with a rolling head and arms out for balance. */
+export function dizzy(seconds: number): Pose {
+  const sway = Math.sin(seconds * 9);
+  const roll = Math.cos(seconds * 9);
+  return pose({
+    hip: HIP_HEIGHT - 0.08 + 0.02 * roll,
+    torso: -0.1 + 0.16 * roll,
+    head: 0.25 * roll,
+    legL: 0.25 + 0.2 * sway,
+    kneeL: -0.5,
+    legR: 0.25 - 0.2 * sway,
+    kneeR: -0.5,
+    spreadL: 0.22,
+    spreadR: 0.22,
+    armL: 0.3 * sway,
+    armR: -0.3 * sway,
+    elbowL: 0.5,
+    elbowR: 0.5,
+    outL: 0.8 + 0.35 * sway,
+    outR: 0.8 - 0.35 * sway,
+  });
+}
+
+function starGeometry(): ShapeGeometry {
+  const shape = new Shape();
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 ? 0.055 : 0.125;
+    const angle = (i * Math.PI) / 5 + Math.PI / 2;
+    if (i) shape.lineTo(radius * Math.cos(angle), radius * Math.sin(angle));
+    else shape.moveTo(radius * Math.cos(angle), radius * Math.sin(angle));
+  }
+  return new ShapeGeometry(shape);
 }
 
 function part(geometry: BufferGeometry, color: string): Mesh {

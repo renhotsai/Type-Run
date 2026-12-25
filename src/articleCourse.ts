@@ -15,6 +15,10 @@ const BARRIER_CHANCE = 0.12;
 const COLUMN_GROUPS: ReadonlyArray<readonly number[]> = [[2], [1, 4], [0, 3]];
 const MIDDLE = COLUMN_GROUPS[0];
 
+/** The letters as they lie on the keyboard. */
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+const LETTERS = [...KEY_ROWS.join("")];
+
 /** What stands at the end of a word, by the key that gets past it. */
 const WORD_END = SYMBOL_OBSTACLES;
 const WORD_END_KEYS = Object.keys(WORD_END);
@@ -23,11 +27,10 @@ const WORD_END_KEYS = Object.keys(WORD_END);
  * One character the player wrote.
  *  - wrong: stands in for the right letter
  *  - extra: a fall; the right character still has to follow
- *  - auto: filled in for the player: the space after a comma or period
  */
 export interface Written {
   char: string;
-  kind: "correct" | "wrong" | "extra" | "auto";
+  kind: "correct" | "wrong" | "extra";
 }
 
 /**
@@ -35,12 +38,12 @@ export interface Written {
  * start, so the player can read ahead. Every key goes one row forward (ahead
  * left, straight, ahead right; only two of these at the edge), which ties each row to one character of the
  * article whatever way the player takes: a row of letters per letter, and at a
- * word's end a row of obstacles with a row of clear floor to land on.
+ * word's end a row of obstacles with a row of clear floor to land on. A comma or
+ * period and the space after it are two of those.
  */
 export class ArticleCourse implements Course {
   readonly keys = /^[A-Z ,.]$/;
-  /** Two different keys take longer than a double tap. */
-  readonly jumpWindowMs = 1000;
+  readonly jumpWindowMs = 500;
   readonly written: Written[] = [];
   private map: GameMap;
   /** Index in the text of the character each row asks for; -1 for clear floor. */
@@ -73,6 +76,10 @@ export class ArticleCourse implements Course {
 
   get typos(): number {
     return this.written.filter((w) => w.kind === "wrong").length;
+  }
+
+  get quietTypos(): number {
+    return this.written.filter((w) => w.kind === "wrong" && w.char in WORD_END).length;
   }
 
   /** Index in the text of the next character to type; its length at the end. */
@@ -113,12 +120,7 @@ export class ArticleCourse implements Course {
 
   moved({ tile, landing }: Target): boolean {
     this.write(tile, tile.letter === this.keyAt(tile.y) ? "correct" : "wrong");
-    const after = this.charAtRow[tile.y] + 1;
-    if (isBarrier(tile)) {
-      this.write(landing, "correct");
-    } else if (tile.letter in WORD_END && this.text[after] === " ") {
-      this.written.push({ char: " ", kind: "auto" });
-    }
+    if (isBarrier(tile)) this.write(landing, "correct");
     this.pos = { x: landing.x, y: landing.y };
     return this.pos.y === this.map.finish.y;
   }
@@ -147,7 +149,6 @@ export class ArticleCourse implements Course {
       }
       this.layWordEnd(i, rng);
       this.addRow(-1);
-      if (this.text[i] !== " " && this.text[i + 1] === " ") i++; // filled in for the player
     }
   }
 
@@ -191,20 +192,15 @@ export class ArticleCourse implements Course {
     const columns = pick(this.rightColumns().filter((group) => landings.every((x) => group.includes(x))), rng);
     this.stepFlawless(columns);
 
-    // Wrong letters come from the article, so rare ones don't give themselves
-    // away. They never repeat a key just typed, so an extra tap can't move on,
-    // nor the letter that comes next: a letter seen in two rows running would
-    // then always be the right one.
+    // Wrong letters are the keys around the right one, where fingers slip to. They
+    // never repeat a key just typed, so an extra tap can't move on, nor the letter
+    // that comes next: a letter seen in two rows running would then always be the
+    // right one. Keys a bit further away step in for those.
     const jumped = range(0, MAP_WIDTH).map((x) => getTile(this.map, x, y - 2)).filter(isBarrier);
     const taken = new Set([right, this.text.charAt(i + 1).toUpperCase(), ...below.map((t) => t.letter), ...jumped.map((t) => t?.letter)]);
-    const wrong: string[] = [];
-    for (let n = 0; n < 2; n++) {
-      const isFree = (letter: string) => /[A-Z]/.test(letter) && !taken.has(letter);
-      const fromText = [...this.text.toUpperCase()].filter(isFree);
-      const letter = pick(fromText.length ? fromText : [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(isFree), rng);
-      wrong.push(letter);
-      taken.add(letter);
-    }
+    const wrong = shuffled(LETTERS.filter((letter) => !taken.has(letter)), rng)
+      .sort((a, b) => keyDistance(a, right) - keyDistance(b, right))
+      .slice(0, 2);
     this.fillKeys(row, right, wrong, columns);
 
     const endsWord = this.text[i + 1] in WORD_END;
@@ -260,6 +256,15 @@ export class ArticleCourse implements Course {
 /** The columns ahead a player can go to: at most one to the side. */
 function reachFrom(x: number): number[] {
   return range(Math.max(x - 1, 0), Math.min(x + 2, MAP_WIDTH));
+}
+
+/** 1 for the keys above, below, left and right: A, D, W and X around S. */
+function keyDistance(a: string, b: string): number {
+  const [from, to] = [a, b].map((letter) => {
+    const row = KEY_ROWS.findIndex((keys) => keys.includes(letter));
+    return { row, column: KEY_ROWS[row].indexOf(letter) };
+  });
+  return Math.hypot(from.row - to.row, from.column - to.column);
 }
 
 function isEdge(x: number): boolean {

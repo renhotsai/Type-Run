@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Game, TRAP_LOCK_MS } from "../src/game";
+import { CRASH_LOCK_MS, Game, TRAP_LOCK_MS } from "../src/game";
 import { mapCourse, parseMap } from "../src/map";
 
 const JUMP_WINDOW_MS = 500;
@@ -55,7 +55,7 @@ describe("obstacles", () => {
     return { g, clock, pos: () => [g.player.x, g.player.y] };
   };
 
-  it("trap hole: puts the player back and locks typing for 3 s while the timer runs", () => {
+  it("trap hole: puts the player back and locks typing for 2 s while the timer runs", () => {
     const { g, clock, pos } = setup();
     expect(g.handleLetter("G")).toMatchObject({ kind: "fall", tile: { letter: "G" } });
     expect(pos()).toEqual([2, 0]);
@@ -77,7 +77,7 @@ describe("obstacles", () => {
     g.handleLetter("M");
     g.reset();
     expect(g.pendingJump).toBeNull();
-    expect(g.stats).toMatchObject({ falls: 0, jumpFails: 0 });
+    expect(g.stats).toMatchObject({ falls: 0, crashes: 0 });
   });
 
   it("high barrier: the second tap within the window jumps, landing past the barrier as one move", () => {
@@ -88,28 +88,57 @@ describe("obstacles", () => {
     expect(g.update()).toBeNull();
     expect(g.handleLetter("M")).toMatchObject({ kind: "move", action: "jump", direction: "forward" });
     expect(pos()).toEqual([2, 2]);
-    expect(g.stats).toMatchObject({ moves: 1, jumpFails: 0 });
+    expect(g.stats).toMatchObject({ moves: 1, crashes: 0 });
   });
 
-  it("high barrier: a wrong second key fails the jump and is not also a move or a miss", () => {
-    const { g, pos } = setup();
+  it("high barrier: a wrong second key crashes, which locks typing for 1 s and is not also a move or a miss", () => {
+    const { g, clock, pos } = setup();
     g.handleLetter("M");
-    expect(g.handleLetter("I")).toMatchObject({ kind: "jump-fail", reason: "wrong-key" });
+    expect(g.handleLetter("I")).toMatchObject({ kind: "crash", reason: "wrong-key" });
     expect(pos()).toEqual([2, 0]);
-    expect(g.stats).toMatchObject({ jumpFails: 1, misses: 0, moves: 0 });
-    expect(g.handleLetter("I").kind).toBe("move"); // no lock
+    expect(g.stats).toMatchObject({ crashes: 1, misses: 0, moves: 0 });
+    expect(g.mistakes).toBe(0); // the lock is the penalty
+    clock.t = CRASH_LOCK_MS - 1;
+    expect(g.handleLetter("I").kind).toBe("ignored");
+    clock.t = CRASH_LOCK_MS;
+    expect(g.handleLetter("I").kind).toBe("move");
   });
 
   it("high barrier: running out of time fails once and a late tap starts over", () => {
     const { g, clock } = setup();
     g.handleLetter("M");
     clock.t = JUMP_WINDOW_MS + 1;
-    expect(g.update()).toMatchObject({ kind: "jump-fail", reason: "timeout" });
+    expect(g.update()).toMatchObject({ kind: "crash", reason: "timeout" });
     expect(g.update()).toBeNull();
+    clock.t = JUMP_WINDOW_MS + CRASH_LOCK_MS; // dizzy from when time ran out, however late that was noticed
     expect(g.handleLetter("M").kind).toBe("jump-start");
     clock.t += JUMP_WINDOW_MS + 1; // no update() before the next key
+    expect(g.handleLetter("M").kind).toBe("ignored");
+    expect(g.stats.crashes).toBe(2);
+    clock.t += CRASH_LOCK_MS; // nor before this one
     expect(g.handleLetter("M").kind).toBe("jump-start");
-    expect(g.stats.jumpFails).toBe(2);
+  });
+
+  it("a jump that runs out right before time is up counts, but leaves no lock on the finished run", () => {
+    const clock = { t: 0 };
+    const g = new Game(mapCourse(parseMap(["ABCDE", "KLPNO", "PQM2RS", "FGHIJ"], { x: 2, y: 0 })), () => clock.t, 600);
+    g.handleLetter("M");
+    clock.t = 605;
+    expect(g.update()).toEqual({ kind: "time-up" });
+    expect(g.stats.crashes).toBe(1);
+    expect(g.lockRemainingMs).toBe(0);
+  });
+
+  it("a wrong key crashes into a wall or pipe straight ahead, but not into a gap", () => {
+    for (const [row, kind] of [["=====", "crash"], ["-----", "crash"], ["_____", "miss"]] as const) {
+      const clock = { t: 0 };
+      const g = new Game(mapCourse(parseMap(["VWXYZ", row, "FGHIJ"], { x: 2, y: 0 })), () => clock.t);
+      expect(g.handleLetter("Q").kind, row).toBe(kind);
+      expect(g.lockRemainingMs, row).toBe(kind === "crash" ? CRASH_LOCK_MS : 0);
+      expect(g.mistakes, row).toBe(kind === "crash" ? 0 : 1);
+      clock.t = CRASH_LOCK_MS;
+      expect(g.handleLetter({ "=": ".", "-": ",", _: " " }[row[0]]!).kind, row).toBe("move");
+    }
   });
 
   it("can finish by jumping", () => {

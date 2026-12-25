@@ -108,6 +108,7 @@ export class MenuScene {
     stage.cut(0, 0);
     stage.dust.clear();
     stage.runner.take(standing(0), 1);
+    stage.runner.seeStars(null);
     this.motion.go({ x: 0, z: START }, "none"); // comes running in
     if (stage.calm) this.motion.advance(10);
   }

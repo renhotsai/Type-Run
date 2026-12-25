@@ -80,13 +80,15 @@ export interface Course {
   readonly rows: number;
   /** Wrong keys that still let the player through. */
   readonly typos: number;
+  /** The typos the player isn't told about until the result: wrong obstacles, which are passed all the same. */
+  readonly quietTypos: number;
   isFinishLine(tile: FloorTile): boolean;
   /** Legal next steps from the player's position, each with its own key. */
   targetsFrom(pos: Point): Target[];
   /** How long the player has for the second key of a jump. */
   readonly jumpWindowMs: number;
-  /** How long a fall into a hole locks the keyboard, when not the usual time. */
-  readonly trapLockMs?: number;
+  /** Falls and crashes play out, but the keyboard stays unlocked. */
+  readonly neverLocks?: boolean;
   /** The second key to jump a ×2 barrier, null for its own letter again. */
   jumpKey(barrier: FloorTile): string | null;
   /** The player landed. Returns true when that ends the run. */

@@ -1,7 +1,7 @@
 import type { SpecialAction } from "./types";
 
-/** Jumps are told apart: a leap goes over a ditch, a hop is the first half of a double jump and "jump" the second. */
-export type Stunt = SpecialAction | "leap" | "hop";
+/** Jumps are told apart: a leap goes over a ditch, a hop gets onto a hurdle, "jump" off it to the other side and a tumble back down. */
+export type Stunt = SpecialAction | "leap" | "hop" | "tumble";
 
 export interface Spot {
   x: number;
@@ -33,8 +33,9 @@ const STUNTS: Partial<Record<Stunt, { seconds: number; way: ReadonlyArray<readon
   slide: { seconds: 0.72, way: [[0, 0], [0.2, 0.28], [0.72, 0.85], [1, 1]] },
   // Up against the platform, almost still while pulling up, then a run across and down.
   climb: { seconds: 0.9, way: [[0, 0], [0.2, 0.36], [0.46, 0.47], [0.74, 0.8], [0.9, 0.97], [1, 1]] },
-  hop: { seconds: 0.3, way: [[0, 0], [1, 1]] },
-  jump: { seconds: 0.7, way: [[0, 0], [0.76, 0.95], [1, 1]] },
+  hop: { seconds: 0.34, way: [[0, 0], [0.85, 1], [1, 1]] },
+  jump: { seconds: 0.55, way: [[0, 0], [0.7, 0.95], [1, 1]] },
+  tumble: { seconds: 0.75, way: [[0, 0], [0.5, 0.85], [1, 1]] },
   leap: { seconds: 0.66, way: [[0, 0], [0.72, 0.91], [1, 1]] },
 };
 /**

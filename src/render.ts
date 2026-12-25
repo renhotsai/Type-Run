@@ -1,11 +1,11 @@
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from "three";
-import type { Game, MoveResult } from "./game";
+import { CRASH_LOCK_MS, type Game, type MoveResult } from "./game";
 import { shaftMaterial } from "./hole";
 import type { Mark } from "./labels";
 import { isBarrier } from "./map";
 import { Motion, type Spot, type Stunt } from "./motion";
 import { PLATFORM_HEIGHT, PROPS, ROW, coolerGeometry, edges, holedRoofGeometry, roofGeometry, roofMaterials, shaftGeometry } from "./props";
-import { running, sidestep, standing } from "./runner";
+import { balancing, dizzy, running, sidestep, standing } from "./runner";
 import { COLORS, box, build, post } from "./shapes";
 import { playEffect, playSteps } from "./sound";
 import { RUN_SHOT, type Stage } from "./stage";
@@ -30,13 +30,18 @@ const finishArch = build([
   ),
 ]);
 
-const FALL_MS = 1500;
+/** Falling into a hole and climbing out, by the clock in seconds. Over before the keyboard unlocks. */
+const HOLE = { over: 0.2, gone: 0.52, jump: 0.72, grab: 0.92, pull: 1.08, knee: 1.42, up: 1.6, back: 1.95 };
+/** How deep the feet are when the hands hold on to the edge. */
+const HANG_DEPTH = 1.02;
 const BUMP_MS = 380;
+/** Running into a pipe or wall and bouncing off it, before the runner gets dizzy. */
+const CRASH_MS = 260;
 /** When the feet are back on the roof, as part of the time a move takes. */
-const LANDINGS: Partial<Record<Stunt, number>> = { climb: 0.9, leap: 0.72, jump: 0.76 };
-/** How high the first half of a double jump goes, and how long it takes to come down without the second. */
-const HOP_HEIGHT = 0.42;
-const DROP_MS = 260;
+const LANDINGS: Partial<Record<Stunt, number>> = { climb: 0.9, leap: 0.72, jump: 0.7 };
+/** The top rail of a hurdle: how high, and how far past the runner's usual place on its tile. */
+const RAIL_HEIGHT = 0.48;
+const TO_RAIL = 0.84;
 
 interface DrawnTile {
   tile: FloorTile;
@@ -62,12 +67,15 @@ export class Renderer {
   private lean = 0;
   private turn = 0;
   private stuntProgress = 0;
-  private hoppedAt = -Infinity;
-  /** The height at which the current half of a double jump pushed off. */
-  private jumpFrom = 0;
   private dustDue = 0;
-  private fall: { at: number; x: number; z: number } | null = null;
+  private fall: { at: number; x: number; z: number; grabbed: boolean } | null = null;
   private bump: { at: number; prop: Mesh | null } | null = null;
+  /** `at` is when the runner got there, null while still on the way. */
+  private crash: { at: number | null; intoWall: boolean } | null = null;
+  /** To see whether the last key was wrong. */
+  private errors = 0;
+  /** What the badge says; undefined until it is first matched to the game. */
+  private lock: "Dizzy" | "Frozen" | null | undefined;
   private jumpSince = 0;
   private last = performance.now();
 
@@ -87,6 +95,7 @@ export class Renderer {
     stage.cut(start.x, start.z);
     stage.dust.clear();
     stage.runner.take(standing(0), 1);
+    stage.runner.seeStars(null);
   }
 
   /** Match the drawn tiles to the course, which can add, drop and relabel them as the run goes. */
@@ -235,40 +244,55 @@ export class Renderer {
   /** Dim the view and count down while the keyboard is locked. */
   private syncLock(): void {
     const ms = this.game.lockRemainingMs;
+    const lock = ms <= 0 ? null : this.crash ? "Dizzy" : "Frozen";
     // Only on a change: rewriting `hidden` makes the browser restyle the page every frame.
-    if (this.lockBadge.hidden !== ms <= 0) {
-      this.viewport.classList.toggle("locked", ms > 0);
-      this.lockBadge.hidden = ms <= 0;
+    if (this.lock !== lock) {
+      this.lock = lock;
+      this.viewport.classList.toggle("locked", lock === "Frozen"); // a dizzy runner is worth seeing
+      this.lockBadge.hidden = !lock;
     }
-    if (ms > 0) this.lockBadge.textContent = `Frozen ${(ms / 1000).toFixed(1)}`;
+    if (lock) this.lockBadge.textContent = `${lock} ${(ms / 1000).toFixed(1)}`;
   }
 
   feedback(result: MoveResult): void {
+    this.react(result);
+    this.syncLock(); // says why the keyboard is locked
+  }
+
+  private react(result: MoveResult): void {
     const now = performance.now();
+    const { game } = this;
+    const errors = game.openMistakes + game.stats.falls + game.stats.crashes;
+    if (errors > this.errors) restartAnimation(this.viewport, "miss");
+    this.errors = errors;
     if (result.kind === "miss") {
-      restartAnimation(this.viewport, "miss");
-      this.setBump({ at: now, prop: null });
+      this.crash = null;
+      this.setBump(game.choosesObstacle ? null : { at: now, prop: null }); // no stagger where nothing is hit
       playEffect("miss");
     } else if (result.kind === "move") {
       const { x, y } = this.game.player;
       // A run still climbing out of a hole just gets going.
-      this.fall = null;
+      this.fall = this.crash = null;
       this.setBump(null);
       const overDitch = this.tiles.get(`${x},${y - 1}`)?.tile.obstacle?.type === "ditch";
       this.motion.go(this.spot(x, y), result.action === "jump" && overDitch ? "leap" : result.action);
     } else if (result.kind === "fall") {
-      this.fall = { at: now, ...this.spot(result.tile.x, result.tile.y) };
+      this.crash = null;
+      this.fall = { at: now, grabbed: false, ...this.spot(result.tile.x, result.tile.y) };
       playEffect("fall");
     } else if (result.kind === "jump-start") {
       this.jumpSince = now;
-      // A double jump: the first key goes up to the hurdle, the second over it, one tile each.
-      this.fall = null;
+      // The first key gets the runner onto the hurdle, the second over it.
+      this.fall = this.crash = null;
       this.setBump(null);
-      this.motion.go(this.spot(result.tile.x, result.tile.y), "hop");
-    } else if (result.kind === "jump-fail") {
-      this.setBump({ at: now, prop: this.tiles.get(result.tile.id)?.prop ?? null });
+      const { x, z } = this.spot(result.tile.x, result.tile.y);
+      this.motion.go({ x, z: z - TO_RAIL }, "hop");
+    } else if (result.kind === "crash") {
+      const isWall = result.tile.obstacle?.type === "wall"; // too heavy to shake
+      this.setBump({ at: now, prop: isWall ? null : (this.tiles.get(result.tile.id)?.prop ?? null) });
+      this.fall = null;
+      this.crash = { at: null, intoWall: result.reason === "obstacle" };
       playEffect("bump");
-      restartAnimation(this.viewport, "miss");
     }
   }
 
@@ -292,8 +316,6 @@ export class Renderer {
       // A quick move can end before a frame shows its landing.
       if (!this.fall && this.stuntProgress < (LANDINGS[action] ?? 0)) this.land(motion.position.x, motion.position.z + 0.32);
       this.stuntProgress = 0;
-      this.hoppedAt = action === "hop" ? now : -Infinity;
-      this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;
     }
     stage.dust.update(dt);
     const { x, z } = motion.position;
@@ -312,7 +334,7 @@ export class Renderer {
     if (this.game.pendingJump) return;
     const { x, z } = this.spot(this.game.player.x, this.game.player.y);
     const { target } = this.motion;
-    if (target.x !== x || target.z !== z) this.motion.go({ x, z }, "none");
+    if (target.x !== x || target.z !== z) this.motion.go({ x, z }, "tumble");
   }
 
   /** Whether this frame is the one where a stunt reaches the given moment. */
@@ -350,13 +372,14 @@ export class Renderer {
     const back = 0.32; // stand at the near side of the tile, clear of the letter ahead
     root.position.set(x, 0, z + back);
 
+    let stars: number | null = null;
     const passing = motion.passing;
     if (this.fall) {
-      height = this.moveInHole(now, dt, x, z + back);
+      ({ height, yaw } = this.moveInHole(this.fall, now, dt, x, z + back));
     } else if (passing) {
       const p = passing.progress;
       const run = running(this.phase, 0.6);
-      if (this.stuntProgress === 0 && p > 0 && passing.action !== "climb") playEffect(passing.action === "slide" ? "slide" : "jump");
+      if (this.stuntProgress === 0 && p > 0 && passing.action !== "climb" && passing.action !== "tumble") playEffect(passing.action === "slide" ? "slide" : "jump");
       if (passing.action === "slide") {
         // Down on one side, along the roof under the pipe, and up again.
         runner.take(p < 0.14 ? run : p < 0.7 ? "slide" : p < 0.9 ? "rise" : run, dt, 18);
@@ -375,20 +398,26 @@ export class Renderer {
         height = 0.75 * 4 * t * (1 - t);
         runner.take(p < 0.6 ? "leap" : p < 0.9 ? "land" : run, dt, 20);
       } else if (passing.action === "hop") {
-        height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
-        runner.take("leap", dt, 20);
+        const t = Math.min(1, p / 0.85);
+        height = RAIL_HEIGHT * t + 0.26 * 4 * t * (1 - t);
+        runner.take(p < 0.6 ? "leap" : "land", dt, 20);
+        if (this.touchesDown(p, 0.85)) playEffect("grab");
+      } else if (passing.action === "tumble") {
+        // Over backwards, flat on the back, and up on the feet again.
+        const t = Math.min(1, p / 0.5);
+        height = RAIL_HEIGHT * (1 - t * t) + 0.12 * 4 * t * (1 - t);
+        runner.take(p < 0.72 ? "tumble" : "rise", dt, 14);
+        if (this.touchesDown(p, 0.5)) this.land(x, z + back);
       } else {
-        // Push off again in the air, knees up high over the rail, stretch out and land.
-        const t = Math.min(1, p / 0.76);
-        height = this.jumpFrom * (1 - t) + 0.7 * 4 * t * (1 - t);
-        runner.take(p < 0.44 ? "tuck" : p < 0.68 ? "drop" : p < 0.92 ? "land" : run, dt, 18);
-        if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, this.jumpFrom);
+        // Push off from the rail, knees up high, stretch out and land.
+        const t = Math.min(1, p / 0.7);
+        height = RAIL_HEIGHT * (1 - t) + 0.45 * 4 * t * (1 - t);
+        runner.take(p < 0.4 ? "tuck" : p < 0.62 ? "drop" : p < 0.9 ? "land" : run, dt, 18);
+        if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, RAIL_HEIGHT);
       }
       if (this.touchesDown(p, LANDINGS[passing.action] ?? Infinity)) this.land(x, z + back);
       this.stuntProgress = p;
       this.phase += motion.speed * dt * 3.1;
-    } else if (motion.moving && motion.heading.z > 0) {
-      runner.take("dizzy", dt); // backing off from a hurdle
     } else if (motion.moving) {
       const sideways = motion.heading.x;
       const before = this.phase;
@@ -402,6 +431,19 @@ export class Renderer {
         yaw = -Math.atan2(sideways, -motion.heading.z) * 0.7;
         lean = -sideways * 0.2;
       }
+    } else if (this.crash) {
+      this.crash.at ??= now;
+      const dazed = (now - this.crash.at) / 1000;
+      const t = this.crash.intoWall ? (dazed * 1000) / CRASH_MS : 1;
+      if (t < 1) {
+        root.position.z -= 0.42 * Math.sin(Math.PI * t);
+        runner.take(t < 0.5 ? running(this.phase, 1) : "dizzy", dt, 30);
+      } else {
+        runner.take(dizzy(dazed), dt, 16);
+        lean = 0.24 * Math.sin(dazed * 9);
+        stars = dazed;
+      }
+      if (dazed >= CRASH_LOCK_MS / 1000) this.crash = null;
     } else if (this.bump && now - this.bump.at < BUMP_MS) {
       const t = (now - this.bump.at) / BUMP_MS;
       root.position.z += 0.16 * Math.sin(Math.PI * t);
@@ -410,18 +452,14 @@ export class Renderer {
       height = 0.16 * Math.abs(Math.sin(now / 170));
       runner.take("cheer", dt, 12);
     } else if (this.game.pendingJump) {
-      runner.take("ready", dt, 30);
+      // On the hurdle, waiting for the second key.
+      height = RAIL_HEIGHT;
+      lean = 0.16 * Math.sin(now / 70);
+      runner.take(balancing(now / 1000), dt, 20);
     } else if (this.game.lockRemainingMs > 0) {
       runner.take("dizzy", dt, 8);
     } else {
       runner.take(standing(now / 1000), dt, 12);
-    }
-
-    if (!passing && !this.fall) {
-      // The second key can still come on the way down.
-      const down = (now - this.hoppedAt) / DROP_MS;
-      if (down < 1) height = HOP_HEIGHT * (1 - down * down);
-      this.jumpFrom = height;
     }
 
     const ease = 1 - Math.exp(-16 * dt);
@@ -429,22 +467,46 @@ export class Renderer {
     this.turn += (yaw - this.turn) * ease;
     root.position.y = height;
     root.rotation.set(0, this.turn, this.lean);
+    runner.seeStars(stars);
     if (this.bump?.prop) shake(this.bump.prop, (now - this.bump.at) / BUMP_MS);
   }
 
-  /** Over to the hole, down, and back up on the tile the runner came from. */
-  private moveInHole(now: number, dt: number, x: number, z: number): number {
-    const { at, ...hole } = this.fall!;
-    const { runner } = this.stage;
-    const t = (now - at) / FALL_MS;
-    if (t >= 1) this.fall = null;
-    const over = t < 0.6 ? smooth(t / 0.14) : 1 - smooth((t - 0.75) / 0.25);
-    runner.root.position.x = x + (hole.x - x) * over;
-    runner.root.position.z = z + (hole.z + 0.1 - z) * over;
-    runner.take(t < 0.6 ? "fall" : t < 0.8 ? "reach" : "land", dt, 14);
-    if (t < 0.14) return 0.2 * Math.sin((Math.PI * t) / 0.14);
-    if (t < 0.6) return Math.max(-2, -40 * (t - 0.14) ** 2);
-    return -1.3 * (1 - smooth((t - 0.6) / 0.25));
+  /** Over to the hole, down, and back up by hand: out on the near side, facing the way back to the tile. */
+  private moveInHole(fall: NonNullable<Renderer["fall"]>, now: number, dt: number, x: number, z: number): { height: number; yaw: number } {
+    const { root } = this.stage.runner;
+    const pose = (name: Parameters<typeof this.stage.runner.take>[0], rate = 16) => this.stage.runner.take(name, dt, rate);
+    const t = (now - fall.at) / 1000;
+    const part = (from: number, to: number) => smooth((t - from) / (to - from));
+    if (t >= HOLE.back) this.fall = null;
+
+    if (t < HOLE.jump) {
+      const over = part(0, HOLE.over);
+      root.position.x = x + (fall.x - x) * over;
+      root.position.z = z + (fall.z + 0.1 - z) * over;
+      pose("fall");
+      const hop = 0.2 * Math.sin(Math.PI * Math.min(1, t / HOLE.over));
+      const drop = Math.max(0, t - HOLE.over) / (HOLE.gone - HOLE.over);
+      return { height: Math.max(-2.2, hop - 2.2 * drop ** 2), yaw: t < HOLE.gone ? 0 : Math.PI };
+    }
+
+    // Toward the player's own column, but still inside the opening.
+    const edge = fall.x + 0.2 * Math.sign(x - fall.x);
+    const out = part(HOLE.pull + 0.15, HOLE.up);
+    const home = part(HOLE.knee + 0.08, HOLE.back);
+    root.position.x = edge + (x - edge) * part(HOLE.knee, HOLE.back - 0.1);
+    const climbing = fall.z + 0.2 + 0.52 * out;
+    root.position.z = climbing + (z - climbing) * home;
+    if (t >= HOLE.grab && !fall.grabbed) {
+      fall.grabbed = true;
+      playEffect("grab");
+    }
+    if (t < HOLE.pull) pose("reach", 20);
+    else if (t < HOLE.pull + 0.2) pose("pull", 14);
+    else if (t < HOLE.knee) pose("vault", 16);
+    else if (t < HOLE.up) pose("land", 18);
+    else pose(running((t - HOLE.up) * 18, 0.2), 20);
+    const height = -2.2 + (2.2 - HANG_DEPTH) * part(HOLE.jump, HOLE.grab) + 0.62 * part(HOLE.pull, HOLE.pull + 0.24) + (HANG_DEPTH - 0.62) * part(HOLE.pull + 0.2, HOLE.up - 0.06);
+    return { height, yaw: t < HOLE.up ? Math.PI : 0 };
   }
 }
 

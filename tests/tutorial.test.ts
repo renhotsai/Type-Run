@@ -66,9 +66,16 @@ describe("tutorial", () => {
   it("doesn't lock the keyboard after a fall", () => {
     const { game, tip } = typed("SUNWFKO");
     expect(game.stats.falls).toBe(1);
-    expect(tip).toContain("3 seconds");
+    expect(tip).toContain("2 seconds");
     expect(game.lockRemainingMs).toBe(0);
     expect(game.handleLetter("S").kind).toBe("move");
+  });
+
+  it("explains a crash into a pipe, without locking the keyboard", () => {
+    const { game, tip } = typed("SUNWFKSTR LBX");
+    expect(game.stats.crashes).toBe(1);
+    expect(tip).toBe("Bonk! Hit comma [,]!");
+    expect(game.lockRemainingMs).toBe(0);
   });
 
   it("explains a failed hurdle", () => {

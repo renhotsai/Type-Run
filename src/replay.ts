@@ -9,7 +9,7 @@ import { SCORE_RUN_MS } from "./scoring.js";
  * Results of different versions are never ranked together. Raise it with any change
  * that gives the same keys another result: rules, points, map generation, article texts.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 /** The board of Easy Score. The other boards are named after their article. */
 export const SCORE_BOARD = "score";

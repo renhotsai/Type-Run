@@ -129,6 +129,7 @@ export function mapCourse(map: GameMap): Course {
     },
     rows: map.length,
     typos: 0, // a wrong key never gets past anything here
+    quietTypos: 0,
     isFinishLine: (tile) => tile.y === map.finish.y && isWalkable(tile),
     targetsFrom: (pos) => getTargets(map, pos),
     jumpWindowMs: 500,

@@ -30,7 +30,7 @@ describe("replay", () => {
   it("agrees with a game that was updated every frame, whatever keys were hit", () => {
     const keys = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ ,."];
     let falls = 0;
-    let jumpFails = 0;
+    let crashes = 0;
     for (let seed = 0; seed < 20; seed++) {
       const clock = { t: 1234 };
       const game = newGame(SCORE_BOARD, seed, () => clock.t);
@@ -42,13 +42,13 @@ describe("replay", () => {
         game.handleLetter(i % 5 && targets.length ? targets[(i + seed) % targets.length].tile.letter : keys[(i * 13) % keys.length]);
       }
       falls += game.stats.falls;
-      jumpFails += game.stats.jumpFails;
+      crashes += game.stats.crashes;
       const again = replay(SCORE_BOARD, seed, game.log)!;
       expect(again.player).toEqual(game.player);
       expect({ ...again.stats, startedAt: 0, finishedAt: 0 }).toEqual({ ...game.stats, startedAt: 0, finishedAt: 0 });
     }
     expect(falls).toBeGreaterThan(0);
-    expect(jumpFails).toBeGreaterThan(0);
+    expect(crashes).toBeGreaterThan(0);
   });
 
   it("counts a jump that failed before time was up, even without a frame in between", () => {
@@ -62,7 +62,7 @@ describe("replay", () => {
     }
     game.update(SCORE_RUN_MS + 1000);
     expect(game.finished).toBe(true);
-    expect(game.stats.jumpFails).toBe(1);
+    expect(game.stats.crashes).toBe(1);
   });
 
   it("refuses logs that aren't a whole run", () => {

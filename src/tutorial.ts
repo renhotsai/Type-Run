@@ -54,7 +54,7 @@ export function tutorialMap() {
 
 /** Holes play out as in a real run, but never lock the keyboard. */
 export function tutorialCourse(): Course {
-  return Object.assign(mapCourse(tutorialMap()), { trapLockMs: 0 });
+  return Object.assign(mapCourse(tutorialMap()), { neverLocks: true });
 }
 
 export function tipAt(row: number): string {
@@ -68,10 +68,11 @@ export function tipAfter(result: MoveResult, game: Game): string | null {
       return tipAt(game.player.y);
     case "miss":
       return `Not that one. ${whatToType(game)}`;
-    case "jump-fail":
+    case "crash":
+      if (result.reason === "obstacle") return `Bonk! ${typeTile(result.tile)}`;
       return `${result.reason === "timeout" ? "Too slow!" : "Wrong key!"} ${typeTile(result.tile)}`;
     case "fall":
-      return "Whoops! In a real run, a hole freezes your keyboard for 3 seconds. Go around!";
+      return "Whoops! In a real run, a hole freezes your keyboard for 2 seconds. Go around!";
     default:
       return null;
   }
