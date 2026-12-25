@@ -18,10 +18,24 @@ export type EasyMode = "race" | "score";
 /** Time for the runner to reach the picked letter before the screen changes. */
 const RUN_UP_MS = 420;
 
+/** Where the choices lead. */
+export interface StartActions {
+  play: () => void;
+  /** The answer of a new player: with the tutorial first or without. */
+  answer: (tutorial: boolean) => void;
+  boards: () => void;
+  tutorial: () => void;
+  easy: (mode: EasyMode) => void;
+  article: (article: Article) => void;
+  home: () => void;
+  levels: () => void;
+}
+
 /**
- * The menu is played like the game: every choice is a lane on the roof with a letter, and
- * typing the letter (or clicking it) sends the runner there. First the
- * difficulties, then the modes of Easy or the articles of the others.
+ * The menu is played like the game: every choice is a lane on the roof with a key, and
+ * typing it (or clicking) sends the runner there. First the main menu, for new players
+ * the question about the tutorial, then the difficulties, and last the modes of Easy or
+ * the articles of the others.
  */
 export class StartScreen {
   private choices: Choice[] = [];
@@ -31,17 +45,34 @@ export class StartScreen {
   private leaving = false;
   /** Typed while the runner was still on the way, meant for the next set of lanes. */
   private typedAhead: string | null = null;
+  /** Where Esc goes, unless a lane has it. */
+  private back: (() => void) | null = null;
 
   constructor(
     private root: HTMLElement,
     /** Null when the browser can't draw 3D: then the choices are plain buttons. */
     private stage: () => Stage | null,
-    private onEasy: (mode: EasyMode) => void,
-    private onArticle: (article: Article) => void,
-    private onBoards: () => void,
-    private onTutorial: () => void,
-    private onBack: () => void,
+    private on: StartActions,
   ) {}
+
+  /** `shared`: Play goes straight to the map of the link that was opened. */
+  showHome(shared: boolean): void {
+    this.show("Your keyboard called. It wants to go for a run.", [
+      { key: "Enter", name: "Play", note: shared ? "Your friend's map is waiting" : "Ready? Hit Enter!", highlight: true, scenery: "hurdle", pick: this.on.play },
+    ], 0, [
+      { key: "L", name: "Leaderboard", note: "The top 10", pick: this.on.boards },
+      { key: "T", name: "Tutorial", note: "How to play", pick: this.on.tutorial },
+    ]);
+    this.root.classList.add("home");
+  }
+
+  /** For new players, before their first run. */
+  askTutorial(): void {
+    this.show("First time up here? Want to learn the moves?", [
+      { key: "Enter", name: "Show me how", note: "A quick practice run", highlight: true, scenery: "pipe", pick: () => this.on.answer(true) },
+      { key: "Esc", name: "I've got this", note: "Skip the tutorial", scenery: "hole", pick: () => this.on.answer(false) },
+    ], 2);
+  }
 
   /** `suggestEasy` marks Easy as the place to start. */
   showLevels(suggestEasy = false): void {
@@ -52,16 +83,14 @@ export class StartScreen {
     this.show("Hit a letter. Pick a lane. Run!", [
       { key: "E", name: "Easy", note: suggestEasy ? "New? Start here!" : "Type what you see", highlight: suggestEasy, scenery: "hole", pick: () => this.showEasyModes() },
       ...levels,
-    ], 0, [
-      { key: "L", name: "Leaderboard", note: "The top 10", pick: this.onBoards },
-      { key: "T", name: "Tutorial", note: "How to play", pick: this.onTutorial },
     ]);
+    this.addBack("Main menu (Esc)", this.on.home);
   }
 
   private showEasyModes(): void {
     this.show("Easy: race the clock or chase the points?", [
-      { key: "R", name: "Race", note: "Reach the finish, fast", scenery: "hurdle", pick: () => this.onEasy("race") },
-      { key: "S", name: "Score", note: "60 seconds. Grab points!", scenery: "platform", pick: () => this.onEasy("score") },
+      { key: "R", name: "Race", note: "Reach the finish, fast", scenery: "hurdle", pick: () => this.on.easy("race") },
+      { key: "S", name: "Score", note: "60 seconds. Grab points!", scenery: "platform", pick: () => this.on.easy("score") },
     ]);
     this.addBack();
   }
@@ -76,18 +105,26 @@ export class StartScreen {
         name: article.title,
         note: `${wordCount(article.text)} words`,
         scenery,
-        pick: () => this.onArticle(article),
+        pick: () => this.on.article(article),
       })),
       look,
     );
     this.addBack();
   }
 
-  private addBack(): void {
-    const back = element("button", "secondary menu-back", "Change level (Esc)");
+  private addBack(label = "Change level (Esc)", go = this.on.levels): void {
+    this.back = go;
+    const back = element("button", "secondary menu-back", label);
     back.type = "button";
-    back.addEventListener("click", this.onBack);
+    back.addEventListener("click", go);
     this.root.append(back);
+  }
+
+  /** Enter or Esc, for the lane that has it. Without one, Esc goes back. */
+  press(key: "Enter" | "Esc"): void {
+    const i = this.choices.findIndex((c) => c.key === key);
+    if (i >= 0) this.pick(i);
+    else if (key === "Esc") this.back?.();
   }
 
   /** A typed letter; letters without a lane do nothing. */
@@ -107,6 +144,8 @@ export class StartScreen {
   private show(hint: string, lanes: Array<Choice & Lane>, look = 0, sides: Choice[] = []): void {
     this.leaving = false;
     this.typedAhead = null;
+    this.back = null;
+    this.root.classList.remove("home");
     const choices: Choice[] = [...lanes, ...sides];
     this.choices = choices;
     this.lit = -1;

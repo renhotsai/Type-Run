@@ -10,7 +10,7 @@ import type { Shot, Stage } from "./stage";
 /** What waits on a lane behind its letter. */
 export type Scenery = "hole" | "pipe" | "hurdle" | "platform";
 
-/** A letter to type and what it stands for. */
+/** A key to type and what it stands for: a letter, or the name of a key such as Enter. */
 export interface Sign {
   key: string;
   name: string;
@@ -31,6 +31,8 @@ const LETTERS = -1.25;
 const OBSTACLES = -2.6;
 const BILLBOARDS = -3.42;
 const ROOF_END = -4.4;
+/** A tile with the name of a key on it, far enough ahead to read it over the runner's head. */
+const KEY = { width: 2.4, depth: 1.1, z: -1.55 };
 const BOARD_HEIGHT = 0.95;
 const BOARD_BOTTOM = 0.72;
 /** The small signs next to the runner, low enough to see the lanes over them. The first stands on the right, the second mirrored on the left. */
@@ -69,7 +71,7 @@ export class MenuScene {
     private sides: readonly Sign[] = [],
   ) {
     this.world = stage.course(SHOT);
-    this.spacing = Math.min(2.1, ROOF_WIDTH / lanes.length);
+    this.spacing = Math.min(lanes.some(({ key }) => key.length > 1) ? 3.2 : 2.1, ROOF_WIDTH / lanes.length);
     const roof = roofMaterials[look % roofMaterials.length];
     this.floor(roof, 0, ROOF_WIDTH, 8, OBSTACLES + ROW / 2);
     this.floor(roof, 0, ROOF_WIDTH, OBSTACLES - ROW / 2, ROOF_END);
@@ -92,7 +94,8 @@ export class MenuScene {
         const prop = this.add(PROP[lane.scenery], stage.painted, x, 0, OBSTACLES + (lane.scenery === "hurdle" ? 0.45 : 0));
         prop.scale.x = Math.min(1.4, this.spacing * 0.8);
       }
-      this.addLetter(x, LETTERS, Math.min(1.35, this.spacing * 0.86), 1.3);
+      if (lane.key.length > 1) this.addLetter(x, KEY.z, KEY.width, KEY.depth);
+      else this.addLetter(x, LETTERS, Math.min(1.35, this.spacing * 0.86), 1.3);
       const width = this.spacing * 0.93;
       this.add(legsGeometry, stage.painted, x, 0, BILLBOARDS).scale.x = width;
       this.addBillboard(lane, x, BOARD_BOTTOM, BILLBOARDS, width, BOARD_HEIGHT);
@@ -160,7 +163,9 @@ export class MenuScene {
   point(choice: number): void {
     this.letters.forEach((letter, i) => {
       const mark = i === this.picked || (this.picked < 0 && i === choice) ? "armed" : "target";
-      letter.material = this.stage.labels.floor({ letter: (this.lanes[i] ?? this.sides[i - this.lanes.length]).key, mark, hole: false });
+      const { key } = this.lanes[i] ?? this.sides[i - this.lanes.length];
+      const { labels } = this.stage;
+      letter.material = key.length > 1 ? labels.key(key, mark) : labels.floor({ letter: key, mark, hole: false });
     });
   }
 

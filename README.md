@@ -20,7 +20,7 @@ The game rules (`src/game.ts` and the courses) know nothing about the picture. `
 
 ## Tutorial
 
-A browser's first visit starts with a short tutorial track instead of the menu: moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, T on the start screen plays it again, and a shared map link opens its map right after it. That it was finished or skipped is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
+Every visit starts on the main menu. The first time, Play asks whether you want the tutorial: a short track with moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, and T on the main menu plays it at any time. After that come the difficulties, or with a shared map link its map. That the question was answered is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
 
 ## Difficulties
 
@@ -56,7 +56,7 @@ npm run build    # type check + production build
 
 ## Controls
 
-- On the start screen, type the letter on a lane (or click it) to pick a difficulty, then an article. Esc goes back.
+- Enter plays, from the main menu. Then type the letter on a lane (or click it) to pick a difficulty, then an article. Esc goes back.
 - Type the letter on a highlighted tile to move there. Only forward, left and right are legal.
 - Striped tiles are blocked: go around.
 - Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
@@ -86,20 +86,20 @@ In an article run:
 | `src/seed.ts` | Random seeds, and reading / writing them in shared links |
 | `src/articles.ts` | The built-in articles |
 | `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |
-| `src/startScreen.ts` | Start screen: lanes with a letter each, for the difficulties and then the modes of Easy or the articles |
+| `src/startScreen.ts` | Start screen: lanes with a key each, for the main menu, the question about the tutorial, the difficulties, and then the modes of Easy or the articles |
 | `src/menuScene.ts` | The roof behind the start screen: lanes, billboards and the runner who waits |
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/scoring.ts` | Points, combo multiplier, and what a mistake costs |
 | `src/replay.ts` | Plays the keys of a posted run again; what each board ranks by |
 | `src/leaderboard.ts` | The board on the finish screens and the form to post a run |
-| `src/boardsScreen.ts` | All the leaderboards, opened with L on the start screen |
+| `src/boardsScreen.ts` | All the leaderboards, opened with L on the main menu |
 | `src/leaderboardApi.ts`, `src/leaderboardTypes.ts` | Calls to the server, tickets fetched ahead, and what is sent |
 | `src/player.ts` | Names and player ids kept in the browser |
 | `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |
 | `api/`, `server/vercel.ts` | Vercel Functions around it. Files they load import each other with `.js`, as Node needs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
-| `src/sound.ts`, `src/effects.ts`, `src/soundSettings.ts` | Music, the sounds of a run (made with Web Audio, no files), and the two switches |
+| `src/sound.ts`, `src/effects.ts`, `src/soundSettings.ts` | Music, the sounds of a run (made with Web Audio, no files), and the two switches. The music starts over with every run |
 | `src/render.ts` | 3D renderer; it only reads the game state and never blocks input |
 
 ## Credits

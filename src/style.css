@@ -280,10 +280,12 @@ body {
 .sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sound button[aria-pressed="false"] { color: #aab3cf; }
 .sound [aria-pressed="true"] .off { display: none; }
-/* Who made the music, on the start screen only. */
+/* Picking a level is only that. */
+#menu:not([hidden], .home) ~ .sound { display: none; }
+/* Who made the music, on the main menu only. */
 .credit { margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--glass); color: #dfe4f2; font-size: 13px; }
 .credit a { color: #fff; }
-#menu[hidden] ~ .sound .credit { display: none; }
+#menu:is([hidden], :not(.home)) ~ .sound .credit { display: none; }
 
 /* All the leaderboards, from the start screen. */
 #boards h2 { text-align: center; }
