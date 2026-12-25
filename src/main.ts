@@ -191,7 +191,7 @@ function startRun(
   $("stat-time-label").textContent = mode === "score" ? "Time left" : "Time";
   for (const el of document.querySelectorAll<HTMLElement>("[data-mode]")) el.hidden = el.dataset.mode !== mode;
   $("guide-note").textContent = writing
-    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo. Every mistake adds half a second, and a crash makes you dizzy for 1 second."
+    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo. Every mistake adds half a second, and crashing into a hurdle makes you dizzy for 1 second."
     : mode === "score"
       ? "Every row forward is 10 points. Keep a clean streak going for up to ×2! A mistake costs 10 points and your combo, and a crash makes you dizzy for 1 second."
       : "Get to the finish, fast! Every mistake adds half a second, and a crash makes you dizzy for 1 second. So don't just mash!";

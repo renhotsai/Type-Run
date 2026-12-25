@@ -233,6 +233,19 @@ describe("ArticleCourse", () => {
     expect(s.written()).toHaveLength(TEXT.length);
   });
 
+  it("never crashes at a word's end, whatever key is hit", () => {
+    const s = start();
+    while (!s.game.finished) {
+      if (/[ ,.]/.test(s.expected())) {
+        expect(s.game.choosesObstacle).toBe(true);
+        expect(s.game.handleLetter("Q").kind).toBe("miss");
+        expect(s.game.lockRemainingMs).toBe(0);
+      } else expect(s.game.choosesObstacle).toBe(false);
+      s.step(s.right());
+    }
+    expect(s.game.stats.crashes).toBe(0);
+  });
+
   it("asks for the space after a comma or period, and gives each symbol its own move", () => {
     const actions: Record<string, unknown> = {};
     const s = start();

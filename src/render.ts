@@ -263,11 +263,13 @@ export class Renderer {
     const now = performance.now();
     const { game } = this;
     const errors = game.mistakes + game.stats.falls + game.stats.crashes;
-    if (errors > this.errors) restartAnimation(this.viewport, "miss");
+    // Choosing between obstacles is no accident: a wrong one only leaves its typo.
+    const isChoice = (result.kind === "move" || (result.kind === "miss" && game.choosesObstacle)) && result.letter in KEY_NAMES;
+    if (errors > this.errors && !isChoice) restartAnimation(this.viewport, "miss");
     this.errors = errors;
     if (result.kind === "miss") {
       this.crash = null;
-      this.setBump({ at: now, prop: null });
+      this.setBump(isChoice ? null : { at: now, prop: null });
       playEffect("miss");
     } else if (result.kind === "move") {
       const { x, y } = this.game.player;

@@ -33,7 +33,7 @@ A browser's first visit starts with a short tutorial track instead of the menu: 
 
 - **Race**: your time, plus half a second for every mistake: a typo, or a key that is on no tile in reach.
 - **Score**: 10 points for every row forward, times the combo multiplier: ×1.2 from 5 steps forward in a row, ×1.5 from 10, ×1.8 from 20, ×2 from 30. A mistake costs 10 points and the combo. Steps to the side earn nothing and keep the combo.
-- Falling into a hole ends the combo and locks the keyboard for 2 seconds. It adds no penalty on top. A crash does the same for 1 second: a failed hurdle jump, or a wrong key with a pipe or wall straight ahead.
+- Falling into a hole ends the combo and locks the keyboard for 2 seconds. It adds no penalty on top. A crash does the same for 1 second: a failed hurdle jump, or a wrong key with a pipe or wall straight ahead. At a word's end in an article, where the player picks an obstacle, nothing crashes.
 
 ## Leaderboard
 

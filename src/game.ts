@@ -7,7 +7,7 @@ export const TRAP_LOCK_MS = 2000;
 /** The same while the runner is dizzy from a crash. */
 export const CRASH_LOCK_MS = 1000;
 
-/** Into a hurdle after a failed jump, or into a pipe or wall straight ahead by a wrong key. */
+/** Into a hurdle after a failed jump, or into a pipe or wall straight ahead by a wrong key, when it is the only way on. */
 export type Crash = { kind: "crash"; reason: "wrong-key" | "timeout" | "obstacle"; tile: FloorTile };
 
 export type TimeUp = { kind: "time-up" };
@@ -128,6 +128,11 @@ export class Game {
     return this.targets;
   }
 
+  /** The player has to choose between obstacles, as at a word's end in an article. */
+  get choosesObstacle(): boolean {
+    return this.targets.filter((t) => !/[A-Z]/.test(t.tile.letter)).length > 1;
+  }
+
   /** Call every frame: ends the run when time is up, and fails a pending jump once its time window has passed. */
   update(at = this.now()): Crash | TimeUp | null {
     const { startedAt } = this.stats;
@@ -165,7 +170,8 @@ export class Game {
     const target = this.targets.find((t) => t.tile.letter === letter);
     if (!target) {
       const ahead = this.targets.find((t) => t.direction === "forward")?.tile;
-      if (ahead?.obstacle?.type === "low_barrier" || ahead?.obstacle?.type === "wall") return this.crash(ahead, "obstacle", at);
+      const isSolid = ahead?.obstacle?.type === "low_barrier" || ahead?.obstacle?.type === "wall";
+      if (isSolid && !this.choosesObstacle) return this.crash(ahead, "obstacle", at);
       this.stats.misses++;
       this.punish();
       return { kind: "miss", letter };
