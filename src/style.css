@@ -348,6 +348,9 @@ button:focus-visible { outline: 3px solid var(--current); outline-offset: 2px; }
 }
 .article-text .typo { color: var(--miss); text-decoration: underline; text-underline-offset: 4px; }
 .article-text .typo.space { background: rgb(255 93 115 / 0.35); }
+.penalties { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.penalties:empty { display: none; }
+.penalties li { padding: 6px 12px; border-radius: 8px; background: #fff; }
 .source { color: var(--muted); font-size: 14px; }
 .result-time { text-align: center; }
 .result-time h2 { font-size: 18px; color: var(--muted); }

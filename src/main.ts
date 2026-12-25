@@ -2,10 +2,10 @@ import "./style.css";
 import { ArticleCourse } from "./articleCourse";
 import { BoardsScreen } from "./boardsScreen";
 import type { Article, ArticleLevel } from "./articles";
-import { renderWritten } from "./articleScreens";
+import { renderPenalties, renderWritten, typosIn } from "./articleScreens";
 import { mountCopyButton } from "./copyButton";
 import { element } from "./dom";
-import { formatCost, seconds } from "./format";
+import { formatCost, penalty, seconds } from "./format";
 import { Game, type MoveResult } from "./game";
 import { generateMap, generateScoreMap } from "./generator";
 import { LetterInput } from "./input";
@@ -16,7 +16,7 @@ import type { Ticket } from "./leaderboardTypes";
 import { mapCourse, validateMap } from "./map";
 import { Renderer, restartAnimation } from "./render";
 import { SCORE_BOARD, costOf } from "./replay";
-import { MISTAKE_MS, SCORE_RUN_MS, comboMultiplier } from "./scoring";
+import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
 import { mountSound, playEffect } from "./sound";
 import { Stage } from "./stage";
@@ -190,8 +190,9 @@ function startRun(
   $("pop").classList.remove("show"); // or it plays again when the run appears
   $("stat-time-label").textContent = mode === "score" ? "Time left" : "Time";
   for (const el of document.querySelectorAll<HTMLElement>("[data-mode]")) el.hidden = el.dataset.mode !== mode;
+  stat.penalty.parentElement!.hidden = mode !== "race" || !!writing; // an article tells it in the result
   $("guide-note").textContent = writing
-    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo that counts at the finish. Every mistake adds half a second, and crashing into a hurdle makes you dizzy for 1 second."
+    ? "Finished a word? Pick what comes next in the text: space, comma or period. Commas and periods want their space too. A wrong pick still gets you through, but leaves a typo. Every mistake adds half a second at the finish, and crashing into a hurdle makes you dizzy for 1 second."
     : mode === "score"
       ? "Every row forward is 10 points. Keep a clean streak going for up to ×2! A mistake costs 10 points and your combo, and a crash makes you dizzy for 1 second."
       : "Get to the finish, fast! Every mistake adds half a second, and a crash makes you dizzy for 1 second. So don't just mash!";
@@ -236,8 +237,6 @@ function showTip(tip: string): void {
 }
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`; // rounded down, so 100% always means no mistakes
-/** Seconds that mistakes add to a Race. */
-const penalty = (mistakes: number) => (mistakes * MISTAKE_MS) / 1000;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function updateHud({ game, mode, writing }: Run): void {
@@ -248,8 +247,8 @@ function updateHud({ game, mode, writing }: Run): void {
     stat.score.textContent = String(game.player.score);
     stat.combo.textContent = `${game.player.combo} ×${comboMultiplier(game.player.combo)}`;
   } else {
-    stat.time.textContent = seconds(game.elapsedMs + game.openMistakes * MISTAKE_MS);
-    stat.penalty.textContent = `+${penalty(game.openMistakes)} s`;
+    stat.time.textContent = seconds(writing ? game.elapsedMs : game.raceMs);
+    stat.penalty.textContent = `+${penalty(game.mistakes)} s`;
   }
   stat.progress.textContent = writing
     ? percent(writing.course.progress)
@@ -327,6 +326,7 @@ function showResult(game: Game, { article, course }: NonNullable<Run["writing"]>
   $("result-falls").textContent = String(game.stats.falls);
   $("result-crashes").textContent = String(game.stats.crashes);
   showRaceSum($("result-sum"), game);
+  renderPenalties($("result-penalties"), typosIn(article.text, course.written), game.stats.misses);
   show("result");
 }
 
@@ -369,18 +369,19 @@ function presentTutorial({ game }: Run, next: () => void, result: MoveResult): v
 }
 
 /** Tell the player at once what a mistake cost, or that the multiplier went up. */
-function popChange({ game, mode, shown }: Run): void {
+function popChange({ game, mode, writing, shown }: Run): void {
   const { score, combo } = game.player;
   const multiplier = comboMultiplier(combo);
   let text = "";
-  if (game.openMistakes > shown.mistakes) {
-    if (mode === "race") text = `+${penalty(game.openMistakes - shown.mistakes)} s`;
+  if (game.mistakes > shown.mistakes) {
+    if (writing) text = ""; // told in the result, with the typos
+    else if (mode === "race") text = `+${penalty(game.mistakes - shown.mistakes)} s`;
     else text = score < shown.score ? `−${shown.score - score}` : "Oops!"; // nothing left to take
   } else if (mode === "score" && multiplier > shown.multiplier) {
     text = `×${multiplier}!`;
     playEffect("combo");
   }
-  Object.assign(shown, { mistakes: game.openMistakes, score, multiplier });
+  Object.assign(shown, { mistakes: game.mistakes, score, multiplier });
   if (!text) return;
   const pop = $("pop");
   pop.textContent = text;

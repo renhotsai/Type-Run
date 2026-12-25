@@ -94,7 +94,7 @@ export class Game {
     return this.stats.misses + this.course.typos;
   }
 
-  /** The mistakes to show during the run; the result counts them all. */
+  /** The mistakes that show at once; the others are only told in the result. */
   get openMistakes(): number {
     return this.mistakes - this.course.quietTypos;
   }

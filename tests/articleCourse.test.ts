@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArticleCourse } from "../src/articleCourse";
+import { typosIn } from "../src/articleScreens";
 import { ARTICLES, wordCount } from "../src/articles";
 import { CRASH_LOCK_MS, Game, TRAP_LOCK_MS } from "../src/game";
 import { isBarrier } from "../src/map";
@@ -302,5 +303,19 @@ describe("ArticleCourse", () => {
     s.step(s.target);
     while (!s.game.finished) s.step(s.right());
     expect(s.game.accuracy).toBeCloseTo((TEXT.length - 1) / TEXT.length);
+  });
+
+  it("lists what was typed for what, the same typos together", () => {
+    const written = [..."Tne,cat"].map((char) => ({ char, kind: "correct" as "correct" | "wrong" | "extra" }));
+    written[1].kind = written[3].kind = "wrong";
+    written.splice(2, 0, { char: "w", kind: "extra" });
+    expect(typosIn("The cat", written)).toEqual([
+      { typed: "n", right: "h", count: 1 },
+      { typed: ",", right: " ", count: 1 },
+    ]);
+    const s = playUntil((_, s) => wrongSymbol(s));
+    s.step(s.target);
+    while (!s.game.finished) s.step(s.right() ?? s.game.getTargets().find((t) => t.tile.type !== "trap")!);
+    expect(typosIn(TEXT, s.course.written).reduce((sum, t) => sum + t.count, 0)).toBe(s.course.typos);
   });
 });
