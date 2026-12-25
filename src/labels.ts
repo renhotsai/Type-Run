@@ -37,6 +37,17 @@ export class Labels {
     return this.get(JSON.stringify(label), WIDTH, HEIGHT, (ctx) => drawFloor(ctx, label));
   }
 
+  /** A wide floor tile with the name of a key, such as Enter. */
+  key(name: string, mark: Mark): MeshBasicMaterial {
+    return this.get(`key ${name} ${mark}`, 455, HEIGHT, (ctx) => {
+      ctx.fillStyle = LOOKS[mark].fill;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 443, HEIGHT - 12, 34);
+      ctx.fill();
+      write(ctx, name, 227.5, HEIGHT / 2 + 4, 132, LOOKS[mark].text);
+    });
+  }
+
   /** The second key of a jump. On its own, or there would be a floor label for every pair of letters. */
   corner(text: string, mark: Mark): MeshBasicMaterial {
     const color = LOOKS[mark].text;
@@ -60,13 +71,14 @@ export class Labels {
       ctx.fillStyle = highlight ? COLORS.target : "#fff6e6";
       ctx.fillRect(0, 0, w, h);
       const room = w - 44;
-      const size = (text: string, most: number) => {
-        ctx.font = `700 ${most}px ${FONT}, system-ui, sans-serif`;
-        return Math.min(most, (most * room) / ctx.measureText(text).width);
+      const most = w > 800 ? 140 : 92; // a board as wide as two
+      const size = (text: string, largest: number) => {
+        ctx.font = `700 ${largest}px ${FONT}, system-ui, sans-serif`;
+        return Math.min(largest, (largest * room) / ctx.measureText(text).width);
       };
-      const lines = split(name, size(name, 92) < 66);
+      const lines = split(name, size(name, most) < 66);
       const notes = split(note, size(note, 54) < 46);
-      let big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : 92)));
+      let big = Math.min(...lines.map((line) => size(line, lines.length > 1 ? 74 : most)));
       let small = Math.min(...notes.map((line) => size(line, 54)));
       const textHeight = lines.length * big * 1.08 + notes.length * small * 1.12;
       const fit = Math.min(1, (h - 24) / textHeight); // a low board with a short name
