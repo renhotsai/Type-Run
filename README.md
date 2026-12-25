@@ -61,7 +61,7 @@ npm run build    # type check + production build
 - Striped tiles are blocked: go around.
 - Three obstacles have a key of their own, written on them: Space jumps the ditch, comma slides under the low bar, period climbs the wall. They cross the whole track six times in an easy run. A guide next to the track explains every obstacle.
 - Holes can be typed, but you fall in: back to the previous tile, keyboard locked for 2 seconds, timer still running.
-- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump: you crash into the hurdle and stay put, dizzy for 1 second.
+- Hurdles (×2 in easy runs) are jumped forward: type the letter twice within 0.5 seconds to land on the tile behind. You can't enter them from the side. A wrong key or a slow second tap fails the jump: you fall off the hurdle backwards and stay put, dizzy for 1 second.
 - Holding a key moves once (OS auto-repeat is ignored); separate fast presses all count.
 - Esc starts a new map at any time, Enter starts one after finishing. Both stay in the same mode.
 
@@ -71,7 +71,7 @@ In an article run:
 - One of the letters within reach is the next one in the article, always so if you make no mistakes. After a typo it can be out of reach from the edge, and costs you another. A wrong one still moves you on and leaves a typo.
 - At a word's end the ditch, the low bar and the wall stand side by side: pick the one for the space, comma or period that comes next in the article. After a comma or period the space is a row of its own. A wrong one still lets you past and leaves a typo, which you only hear about in the result.
 - The wrong letters are the keys around the right one on the keyboard: A, D, W or X around S.
-- A hurdle is jumped by typing its letter and the one behind it within 1 second, so a word is typed as it is spelled. Capitals are filled in.
+- A hurdle is jumped by typing its letter and the one behind it within 0.5 seconds, so a word is typed as it is spelled. Capitals are filled in.
 - Esc goes back to the article to start over.
 
 ## Layout

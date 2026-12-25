@@ -5,7 +5,7 @@ import type { Mark } from "./labels";
 import { isBarrier } from "./map";
 import { Motion, type Spot, type Stunt } from "./motion";
 import { PLATFORM_HEIGHT, PROPS, ROW, coolerGeometry, edges, holedRoofGeometry, roofGeometry, roofMaterials, shaftGeometry } from "./props";
-import { dizzy, running, sidestep, standing } from "./runner";
+import { balancing, dizzy, running, sidestep, standing } from "./runner";
 import { COLORS, box, build, post } from "./shapes";
 import { playEffect, playSteps } from "./sound";
 import { RUN_SHOT, type Stage } from "./stage";
@@ -38,10 +38,10 @@ const BUMP_MS = 380;
 /** Running into a pipe or wall and bouncing off it, before the runner gets dizzy. */
 const CRASH_MS = 260;
 /** When the feet are back on the roof, as part of the time a move takes. */
-const LANDINGS: Partial<Record<Stunt, number>> = { climb: 0.9, leap: 0.72, jump: 0.76 };
-/** How high the first half of a double jump goes, and how long it takes to come down without the second. */
-const HOP_HEIGHT = 0.42;
-const DROP_MS = 260;
+const LANDINGS: Partial<Record<Stunt, number>> = { climb: 0.9, leap: 0.72, jump: 0.7 };
+/** The top rail of a hurdle: how high, and how far past the runner's usual place on its tile. */
+const RAIL_HEIGHT = 0.48;
+const TO_RAIL = 0.84;
 
 interface DrawnTile {
   tile: FloorTile;
@@ -67,9 +67,6 @@ export class Renderer {
   private lean = 0;
   private turn = 0;
   private stuntProgress = 0;
-  private hoppedAt = -Infinity;
-  /** The height at which the current half of a double jump pushed off. */
-  private jumpFrom = 0;
   private dustDue = 0;
   private fall: { at: number; x: number; z: number; grabbed: boolean } | null = null;
   private bump: { at: number; prop: Mesh | null } | null = null;
@@ -285,10 +282,11 @@ export class Renderer {
       playEffect("fall");
     } else if (result.kind === "jump-start") {
       this.jumpSince = now;
-      // A double jump: the first key goes up to the hurdle, the second over it, one tile each.
+      // The first key gets the runner onto the hurdle, the second over it.
       this.fall = this.crash = null;
       this.setBump(null);
-      this.motion.go(this.spot(result.tile.x, result.tile.y), "hop");
+      const { x, z } = this.spot(result.tile.x, result.tile.y);
+      this.motion.go({ x, z: z - TO_RAIL }, "hop");
     } else if (result.kind === "crash") {
       const isWall = result.tile.obstacle?.type === "wall"; // too heavy to shake
       this.setBump({ at: now, prop: isWall ? null : (this.tiles.get(result.tile.id)?.prop ?? null) });
@@ -318,8 +316,6 @@ export class Renderer {
       // A quick move can end before a frame shows its landing.
       if (!this.fall && this.stuntProgress < (LANDINGS[action] ?? 0)) this.land(motion.position.x, motion.position.z + 0.32);
       this.stuntProgress = 0;
-      this.hoppedAt = action === "hop" ? now : -Infinity;
-      this.jumpFrom = action === "hop" ? HOP_HEIGHT : 0;
     }
     stage.dust.update(dt);
     const { x, z } = motion.position;
@@ -338,7 +334,7 @@ export class Renderer {
     if (this.game.pendingJump) return;
     const { x, z } = this.spot(this.game.player.x, this.game.player.y);
     const { target } = this.motion;
-    if (target.x !== x || target.z !== z) this.motion.go({ x, z }, "none");
+    if (target.x !== x || target.z !== z) this.motion.go({ x, z }, "tumble");
   }
 
   /** Whether this frame is the one where a stunt reaches the given moment. */
@@ -383,7 +379,7 @@ export class Renderer {
     } else if (passing) {
       const p = passing.progress;
       const run = running(this.phase, 0.6);
-      if (this.stuntProgress === 0 && p > 0 && passing.action !== "climb") playEffect(passing.action === "slide" ? "slide" : "jump");
+      if (this.stuntProgress === 0 && p > 0 && passing.action !== "climb" && passing.action !== "tumble") playEffect(passing.action === "slide" ? "slide" : "jump");
       if (passing.action === "slide") {
         // Down on one side, along the roof under the pipe, and up again.
         runner.take(p < 0.14 ? run : p < 0.7 ? "slide" : p < 0.9 ? "rise" : run, dt, 18);
@@ -402,20 +398,26 @@ export class Renderer {
         height = 0.75 * 4 * t * (1 - t);
         runner.take(p < 0.6 ? "leap" : p < 0.9 ? "land" : run, dt, 20);
       } else if (passing.action === "hop") {
-        height = this.jumpFrom + (HOP_HEIGHT - this.jumpFrom) * Math.sin((Math.PI / 2) * p);
-        runner.take("leap", dt, 20);
+        const t = Math.min(1, p / 0.85);
+        height = RAIL_HEIGHT * t + 0.26 * 4 * t * (1 - t);
+        runner.take(p < 0.6 ? "leap" : "land", dt, 20);
+        if (this.touchesDown(p, 0.85)) playEffect("grab");
+      } else if (passing.action === "tumble") {
+        // Over backwards, flat on the back, and up on the feet again.
+        const t = Math.min(1, p / 0.5);
+        height = RAIL_HEIGHT * (1 - t * t) + 0.12 * 4 * t * (1 - t);
+        runner.take(p < 0.72 ? "tumble" : "rise", dt, 14);
+        if (this.touchesDown(p, 0.5)) this.land(x, z + back);
       } else {
-        // Push off again in the air, knees up high over the rail, stretch out and land.
-        const t = Math.min(1, p / 0.76);
-        height = this.jumpFrom * (1 - t) + 0.7 * 4 * t * (1 - t);
-        runner.take(p < 0.44 ? "tuck" : p < 0.68 ? "drop" : p < 0.92 ? "land" : run, dt, 18);
-        if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, this.jumpFrom);
+        // Push off from the rail, knees up high, stretch out and land.
+        const t = Math.min(1, p / 0.7);
+        height = RAIL_HEIGHT * (1 - t) + 0.45 * 4 * t * (1 - t);
+        runner.take(p < 0.4 ? "tuck" : p < 0.62 ? "drop" : p < 0.9 ? "land" : run, dt, 18);
+        if (this.touchesDown(p, 0.03)) this.stage.dust.burst(x, z + back, RAIL_HEIGHT);
       }
       if (this.touchesDown(p, LANDINGS[passing.action] ?? Infinity)) this.land(x, z + back);
       this.stuntProgress = p;
       this.phase += motion.speed * dt * 3.1;
-    } else if (motion.moving && motion.heading.z > 0) {
-      runner.take("dizzy", dt); // backing off from a hurdle
     } else if (motion.moving) {
       const sideways = motion.heading.x;
       const before = this.phase;
@@ -450,18 +452,14 @@ export class Renderer {
       height = 0.16 * Math.abs(Math.sin(now / 170));
       runner.take("cheer", dt, 12);
     } else if (this.game.pendingJump) {
-      runner.take("ready", dt, 30);
+      // On the hurdle, waiting for the second key.
+      height = RAIL_HEIGHT;
+      lean = 0.16 * Math.sin(now / 70);
+      runner.take(balancing(now / 1000), dt, 20);
     } else if (this.game.lockRemainingMs > 0) {
       runner.take("dizzy", dt, 8);
     } else {
       runner.take(standing(now / 1000), dt, 12);
-    }
-
-    if (!passing && !this.fall) {
-      // The second key can still come on the way down.
-      const down = (now - this.hoppedAt) / DROP_MS;
-      if (down < 1) height = HOP_HEIGHT * (1 - down * down);
-      this.jumpFrom = height;
     }
 
     const ease = 1 - Math.exp(-16 * dt);

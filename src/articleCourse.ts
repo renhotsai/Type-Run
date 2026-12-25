@@ -43,8 +43,7 @@ export interface Written {
  */
 export class ArticleCourse implements Course {
   readonly keys = /^[A-Z ,.]$/;
-  /** Two different keys take longer than a double tap. */
-  readonly jumpWindowMs = 1000;
+  readonly jumpWindowMs = 500;
   readonly written: Written[] = [];
   private map: GameMap;
   /** Index in the text of the character each row asks for; -1 for clear floor. */
