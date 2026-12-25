@@ -111,6 +111,7 @@ function openHome(): void {
 /** The difficulties, or the articles of one of them. */
 function openLevels(level?: ArticleLevel): void {
   forgetSharedMap();
+  if (screen === "run" || screen === "result") restartMusic(); // not between menus
   showMenu();
   if (level) startScreen.showArticles(level);
   else startScreen.showLevels(suggestEasy);

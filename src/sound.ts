@@ -51,7 +51,7 @@ function startMusic(): void {
   if (music.paused) music.play().catch(() => {}); // not allowed yet, or paused again
 }
 
-/** From the beginning, for the start of a run. While the music is off or not allowed yet, it only goes back to the start. */
+/** From the beginning, for the start of a run and the way out of one. While the music is off or not allowed yet, it only goes back to the start. */
 export function restartMusic(): void {
   if (music) music.currentTime = 0;
   if (settings.music && !document.hidden) startMusic();
