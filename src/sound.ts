@@ -100,6 +100,7 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
         else music?.pause();
       }
       wake();
+      button.blur(); // or Space and Enter would press it again during a run
     });
   }
   if (settings.music && !document.hidden) startMusic();

@@ -13,6 +13,7 @@ export class SettingsPanel {
     window.addEventListener("pointerdown", (e) => {
       if (!root.contains(e.target as Node)) this.toggle(false);
     }, true);
+    window.addEventListener("input", () => this.toggle(false)); // typing a name for the leaderboard
     root.addEventListener("focusout", (e) => {
       if (e.relatedTarget && !root.contains(e.relatedTarget as Node)) this.toggle(false);
     });
@@ -21,8 +22,7 @@ export class SettingsPanel {
   /** For Esc. False when there was nothing to close. */
   dismiss(): boolean {
     if (this.panel.hidden) return false;
-    if (this.panel.contains(document.activeElement)) this.opener.focus();
-    this.toggle(false);
+    this.leave();
     return true;
   }
 
