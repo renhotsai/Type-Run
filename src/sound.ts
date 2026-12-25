@@ -9,16 +9,23 @@ let music: HTMLAudioElement | null = null;
 let retryAt = 0;
 let context: AudioContext | null = null;
 let effects: Effects | null = null;
+/** The effects take a moment to start, and what the first key or tap causes should be heard. */
+let wokenAt = -Infinity;
+/** Only that one: whatever else came before the start would sound all at once. */
+let queued = false;
+const WAKE_MS = 300;
 
-/** Browsers only allow sound after the player did something, so this runs on every key and click. */
+/** Most browsers only allow sound after the player did something, so this runs on every key and click. */
 function wake(): void {
-  if (document.hidden || document.documentElement.classList.contains("keyboard-locked")) return;
+  if (document.hidden) return;
   if (settings.music) startMusic();
   if (!settings.effects) return;
   try {
     context ??= new AudioContext();
     effects ??= new Effects(context);
-    if (context.state !== "running") context.resume().catch(() => {});
+    if (context.state === "running") return;
+    wokenAt = performance.now();
+    context.resume().catch(() => {});
   } catch {
     // the game goes on without it
   }
@@ -45,7 +52,11 @@ function startMusic(): void {
 }
 
 export function playEffect(effect: Effect): void {
-  if (settings.effects && context?.state === "running") effects?.play(effect);
+  if (!settings.effects || !context) return;
+  if (context.state === "running") queued = false;
+  else if (queued || performance.now() - wokenAt > WAKE_MS) return;
+  else queued = true;
+  effects?.play(effect);
 }
 
 /** A foot touches the ground every half turn of the run cycle. */
@@ -53,7 +64,7 @@ export function playSteps(before: number, after: number): void {
   if (Math.floor(before / Math.PI) !== Math.floor(after / Math.PI)) playEffect("step");
 }
 
-/** Sound from the first key or click on, a button for each kind, and silence while the tab is hidden. */
+/** Music at once where the browser allows it, or else from the first key or click on, a button for each kind, and silence while the tab is hidden. */
 export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): void {
   for (const type of ["keydown", "mousedown", "touchend"]) {
     window.addEventListener(type, (e) => {
@@ -66,7 +77,7 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
       music?.pause();
       context?.suspend().catch(() => {});
     } else {
-      if (settings.music && music) startMusic();
+      if (settings.music) startMusic();
       context?.resume().catch(() => {});
     }
   });
@@ -87,4 +98,5 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
       button.blur(); // or Space and Enter would press it again during a run
     });
   }
+  if (settings.music && !document.hidden) startMusic();
 }
