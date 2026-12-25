@@ -160,7 +160,10 @@ async function startRanked(start: (ticket: Ticket | null) => void): Promise<void
 }
 
 function startScore(): void {
-  void startRanked((ticket) => startEasy("score", ticket?.seed, ticket));
+  void startRanked((ticket) => {
+    forgetSharedMap(); // not before, or it would be lost when the wait is called off
+    startEasy("score", ticket?.seed, ticket);
+  });
 }
 
 function startEasy(mode: EasyMode, givenSeed?: number, ticket: Ticket | null = null): void {
@@ -462,7 +465,6 @@ const boards = new BoardsScreen(
   $("boards"),
   (article) => {
     if (article) return openReading(article);
-    forgetSharedMap();
     startScore();
     if (screen === "boards") boards.wait(FETCHING); // no ticket yet
   },
