@@ -101,7 +101,8 @@ In an article run:
 | `server/leaderboard.ts` | The server side on any Postgres: tickets, checks, ranking |
 | `api/`, `server/vercel.ts` | Vercel Functions around it. Files they load import each other with `.js`, as Node needs |
 | `src/input.ts` | Keyboard → A–Z, space, comma, period; auto-repeat filtering, no cooldown |
-| `src/sound.ts`, `src/effects.ts`, `src/soundSettings.ts` | Music, the sounds of a run (made with Web Audio, no files), and the two switches. The music starts over with every run, and when the player leaves one for the menu |
+| `src/sound.ts`, `src/effects.ts`, `src/soundSettings.ts` | Music, the sounds of a run (made with Web Audio, no files), and the two switches in the settings. The music starts over with every run, and when the player leaves one for the menu |
+| `src/settingsPanel.ts` | The Settings button and its panel, where every setting goes. On every screen but the phone notice |
 | `src/render.ts` | 3D renderer; it only reads the game state and never blocks input |
 
 ## Credits
