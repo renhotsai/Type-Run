@@ -2,6 +2,8 @@
 
 A typing runner: type the single letter on the next floor tile to move one step forward, left or right.
 
+[![A run across the rooftops: leaping a gap, sliding under a pipe and climbing a wall](docs/demo.webp)](https://type-run-eight.vercel.app)
+
 Design doc: TYPE RUN Game Design v0.8. Every run is a new map generated from a seed; the finish screen has a link to that exact map to share.
 
 ## Play
