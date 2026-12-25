@@ -18,6 +18,7 @@ import { Renderer, restartAnimation } from "./render";
 import { SCORE_BOARD, costOf } from "./replay";
 import { SCORE_RUN_MS, comboMultiplier } from "./scoring";
 import { randomSeed, seedFromUrl, urlWithSeed, urlWithoutSeed } from "./seed";
+import { SettingsPanel } from "./settingsPanel";
 import { mountSound, playEffect, restartMusic } from "./sound";
 import { Stage } from "./stage";
 import { rememberTutorial, tipAfter, tipAt, tutorialCourse, tutorialSeen } from "./tutorial";
@@ -27,6 +28,7 @@ const $ = (id: string) => document.getElementById(id)!;
 // Registered first (capture phase) so the unlocking key never reaches the game.
 mountKeyboardGate(window, $("keyboard-gate"), $("keyboard-gate-copy") as HTMLButtonElement);
 mountSound({ music: $("sound-music"), effects: $("sound-effects") });
+const settings = new SettingsPanel($("settings"), $("settings-open"), $("settings-panel"));
 
 const stat = {
   time: $("stat-time"),
@@ -89,6 +91,7 @@ const leaderboard = new Leaderboard($("leaderboard"), () => {
 });
 
 function show(next: typeof screen): void {
+  settings.leave();
   leaderboard.close();
   visit++;
   screen = next;
@@ -425,6 +428,7 @@ function checkTime(run: Run, at?: number): void {
 
 const input = new LetterInput(
   (letter) => {
+    settings.leave();
     if (screen === "menu") startScreen.type(letter);
     if (screen === "boards") boards.type(letter);
     if (!run) return;
@@ -508,12 +512,14 @@ window.addEventListener("keydown", (e) => {
     boards.step(e.key === "ArrowLeft" ? -1 : 1);
   } else if (e.key === "Escape") {
     e.preventDefault();
+    if (settings.dismiss()) return;
     if (screen === "run") restart();
     else if (screen === "menu") startScreen.press("Esc");
     else if (screen === "boards") openHome();
     else openLevels(reading?.level);
   } else if (e.key === "Enter" && screen === "menu" && !onButton && !(e.target instanceof HTMLAnchorElement)) {
     e.preventDefault();
+    settings.leave();
     startScreen.press("Enter");
   } else if (e.key === "Enter" && !onButton && !(e.target instanceof HTMLInputElement) && run?.game.finished) {
     e.preventDefault();

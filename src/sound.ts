@@ -70,7 +70,7 @@ export function playSteps(before: number, after: number): void {
   if (Math.floor(before / Math.PI) !== Math.floor(after / Math.PI)) playEffect("step");
 }
 
-/** Music at once where the browser allows it, or else from the first key or click on, a button for each kind, and silence while the tab is hidden. */
+/** Music at once where the browser allows it, or else from the first key or click on, a switch for each kind, and silence while the tab is hidden. */
 export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): void {
   for (const type of ["keydown", "mousedown", "touchend"]) {
     window.addEventListener(type, (e) => {
@@ -89,9 +89,8 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
   });
   for (const kind of ["music", "effects"] as const) {
     const button = buttons[kind];
-    const show = () => button.setAttribute("aria-pressed", String(settings[kind]));
+    const show = () => button.setAttribute("aria-checked", String(settings[kind]));
     show();
-    button.addEventListener("mousedown", (e) => e.preventDefault()); // the focus stays where it is
     button.addEventListener("click", () => {
       settings[kind] = !settings[kind];
       saveSettings(settings);
@@ -101,7 +100,6 @@ export function mountSound(buttons: Record<keyof SoundSettings, HTMLElement>): v
         else music?.pause();
       }
       wake();
-      button.blur(); // or Space and Enter would press it again during a run
     });
   }
   if (settings.music && !document.hidden) startMusic();

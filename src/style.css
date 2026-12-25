@@ -274,18 +274,37 @@ body {
 }
 
 /* On every screen, in the corner that the runs leave free. */
-.sound { position: fixed; z-index: 7; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; }
-.sound button { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 10px; background: var(--glass); color: #fff; font: 700 14px Rubik, system-ui, sans-serif; cursor: pointer; }
-.sound button:hover { background: #33406b; }
-.sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.sound button[aria-pressed="false"] { color: #aab3cf; }
-.sound [aria-pressed="true"] .off { display: none; }
-/* Picking a level is only that. */
-#menu:not([hidden], .home) ~ .sound { display: none; }
+.settings { position: fixed; z-index: 7; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.settings button { display: flex; align-items: center; border: 0; border-radius: 10px; font: 700 14px Rubik, system-ui, sans-serif; cursor: pointer; }
+.settings svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.settings-open { gap: 6px; padding: 7px 12px; background: var(--glass); color: #fff; }
+.settings-open:hover, .settings-open[aria-expanded="true"] { background: #33406b; }
+/* A small board like the other screens. */
+.settings-panel {
+  --current: #0b7d74;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: 250px;
+  padding: 16px 12px 12px;
+  border: 6px solid #33406b;
+  border-radius: 14px;
+  background: #fff6e6;
+  color: #1d2b4f;
+  box-shadow: 0 18px 40px rgb(40 24 50 / 0.35);
+}
+.settings-panel h2 { margin: 0 8px 8px; font: 700 18px Rubik, system-ui, sans-serif; }
+.settings-panel button { width: 100%; gap: 10px; padding: 10px 8px; background: none; color: inherit; font-size: 16px; }
+.settings-panel button:hover { background: #f0dfc4; }
+.settings-panel [aria-checked="true"] .off { display: none; }
+.switch { position: relative; width: 44px; height: 24px; margin-left: auto; border-radius: 999px; background: #7d86a3; transition: background 120ms; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: translate 120ms; }
+[aria-checked="true"] .switch { background: #0b7d74; }
+[aria-checked="true"] .switch::after { translate: 20px 0; }
 /* Who made the music, on the main menu only. */
 .credit { margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--glass); color: #dfe4f2; font-size: 13px; }
 .credit a { color: #fff; }
-#menu:is([hidden], :not(.home)) ~ .sound .credit { display: none; }
+#menu:is([hidden], :not(.home)) ~ .settings .credit { display: none; }
 
 /* All the leaderboards, from the start screen. */
 #boards h2 { text-align: center; }

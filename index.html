@@ -106,9 +106,13 @@
         </div>
         <div id="result-board"><section class="leaderboard" id="leaderboard" aria-label="Leaderboard" aria-live="polite"></section></div>
       </section>
-      <div class="sound">
-        <button type="button" id="sound-music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><path class="off" d="M3 3l18 18"/></svg>Music</button>
-        <button type="button" id="sound-effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M3 3l18 18"/></svg>Effects</button>
+      <div class="settings" id="settings">
+        <button type="button" class="settings-open" id="settings-open" aria-expanded="false" aria-controls="settings-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Settings</button>
+        <div class="settings-panel" id="settings-panel" role="group" aria-labelledby="settings-title" hidden>
+          <h2 id="settings-title">Settings</h2>
+          <button type="button" role="switch" id="sound-music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><path class="off" d="M3 3l18 18"/></svg>Music<span class="switch" aria-hidden="true"></span></button>
+          <button type="button" role="switch" id="sound-effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M3 3l18 18"/></svg>Effects<span class="switch" aria-hidden="true"></span></button>
+        </div>
         <p class="credit">“<a href="https://incompetech.com/music/royalty-free/music.html" target="_blank" rel="noopener">Funkorama</a>” by Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, edited</p>
       </div>
     </main>
