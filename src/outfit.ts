@@ -115,10 +115,12 @@ export function withColor(outfit: Outfit, slot: Slot, color: string): Outfit {
 /** Any clothes of this day in any color. The person in them stays the same. */
 export function randomOutfit(outfit: Outfit, date: Date, random = Math.random): Outfit {
   const any = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
-  return RACKS.filter(({ slot }) => slot !== "skin" && slot !== "hair").reduce(
-    (mixed, rack) => withColor(withItem(mixed, rack.slot, any(itemsOn(rack, date))), rack.slot, any(rack.colors).value),
-    outfit,
-  );
+  return RACKS.filter(({ slot }) => slot !== "skin" && slot !== "hair").reduce((mixed, rack) => {
+    const item = any(itemsOn(rack, date));
+    const dressed = withItem(mixed, rack.slot, item);
+    // The color under clothes without one is what the player comes back to.
+    return item.dyed ? withColor(dressed, rack.slot, any(rack.colors).value) : dressed;
+  }, outfit);
 }
 
 /** For browsers that don't allow storage. */
@@ -148,6 +150,7 @@ export function loadOutfit(): Outfit {
 export function saveOutfit(outfit: Outfit): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(outfit));
+    unsaved = null;
   } catch {
     unsaved = outfit;
   }

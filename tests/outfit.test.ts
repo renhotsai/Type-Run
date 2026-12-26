@@ -50,6 +50,24 @@ describe("the wardrobe", () => {
 });
 
 describe("the saved outfit", () => {
+  it("keeps the color of the usual clothes when a random pick has none", () => {
+    const purple = withColor(plainOutfit(), "top", "#7a4fc0");
+    const mixed = randomOutfit(purple, CHRISTMAS, () => 0.999);
+    expect(lookOn(mixed, JANUARY).top).toEqual({ item: "hoodie", color: "#7a4fc0" });
+  });
+
+  it("is read from storage again once saving works again", () => {
+    const setItem = localStorage.setItem;
+    localStorage.setItem = () => {
+      throw new Error("full");
+    };
+    saveOutfit(withColor(plainOutfit(), "top", "#ffffff"));
+    localStorage.setItem = setItem;
+    const green = withColor(plainOutfit(), "top", "#3a9d5d");
+    saveOutfit(green);
+    expect(loadOutfit()).toEqual(green);
+  });
+
   it("is kept", () => {
     const outfit = withItem(withColor(plainOutfit(), "bag", "#f283b0"), "top", coat);
     saveOutfit(outfit);
