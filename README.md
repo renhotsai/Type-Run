@@ -18,11 +18,17 @@ The game rules (`src/game.ts` and the courses) know nothing about the picture. `
 
 - `src/stage.ts`: city, light and camera, made once and shared by all runs.
 - `src/motion.ts`: turns the steps of the game into one flowing run. The runner is drawn on the way to where the game already is, so animations never hold up typing.
-- `src/runner.ts`: the runner's body and poses. `src/shapes.ts` and `src/labels.ts`: obstacles and letters.
+- `src/runner.ts`: the runner's joints and poses. `src/clothes.ts`: how every item of clothing is made. `src/shapes.ts` and `src/labels.ts`: obstacles and letters.
 
 ## Tutorial
 
 Every visit starts on the main menu. The first time, Play asks whether you want the tutorial: a short track with moving, then each of the six obstacles once, with one tip at a time and no penalties. Esc skips it, and T on the main menu plays it at any time. After that come the difficulties, or with a shared map link its map. That the question was answered is kept in the browser (`type-run-tutorial` in local storage; delete it to see the tutorial as a new player).
+
+## Wardrobe
+
+W on the main menu, or a click on the runner. Hat, top, pants, shoes and bag mix freely, in 8 colors each; skin and hair have colors too. Up and down pick a part, left and right change it, the numbers pick a color. Everything is free, counts at once and is kept in the browser (`type-run-outfit` in local storage). The Christmas clothes are there in December only, by the clock of the computer. In January the clothes from before them are back.
+
+To add an item, list it in `RACKS` in `src/outfit.ts` and make it in `CUTS` in `src/clothes.ts`; a test checks that both have it.
 
 ## Difficulties
 
@@ -90,6 +96,9 @@ In an article run:
 | `src/articleCourse.ts` | Article + seed → the whole course, one row per character, and what the player wrote |
 | `src/startScreen.ts` | Start screen: lanes with a key each, for the main menu, the question about the tutorial, the difficulties, and then the modes of Easy or the articles |
 | `src/menuScene.ts` | The roof behind the start screen: lanes, billboards and the runner who waits |
+| `src/outfit.ts` | What there is to wear and when, and the outfit kept in the browser |
+| `src/clothes.ts` | The shapes of every item, hung on the joints of the runner |
+| `src/wardrobeScreen.ts`, `src/wardrobeScene.ts` | The wardrobe: the panel, and the runner up close next to it |
 | `src/articleScreens.ts` | The result text with typos in red |
 | `src/game.ts` | Pure game logic on any course: key → move / miss / fall / jump, lock and jump timing, run stats |
 | `src/scoring.ts` | Points, combo multiplier, and what a mistake costs |
