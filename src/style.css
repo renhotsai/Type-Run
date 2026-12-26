@@ -300,6 +300,34 @@ body {
 .boards-table .board-note { margin-bottom: 8px; text-align: center; }
 #boards .actions { justify-content: center; }
 
+/* Beside the runner, who stands in the middle of what is left of the window. */
+#wardrobe { position: fixed; z-index: 5; top: 50%; right: 24px; translate: 0 -50%; width: min(400px, 52vw); max-height: calc(100vh - 32px); padding: 20px; gap: 14px; overflow: auto; }
+.racks { display: grid; gap: 6px; }
+.rack { display: flex; align-items: center; gap: 4px; border: 2px solid transparent; border-radius: 10px; background: #f0dfc4; }
+.rack:hover { border-color: #33406b; }
+.rack.current { background: #33406b; color: #fff; }
+.rack button { border: 0; background: none; color: inherit; font: 700 16px Rubik, system-ui, sans-serif; cursor: pointer; }
+.rack-pick { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; min-height: 38px; padding: 8px 12px; text-align: left; }
+.rack-name { flex: none; width: 58px; font-size: 14px; opacity: 0.8; }
+.rack .rack-step { width: 38px; height: 38px; font-size: 24px; line-height: 1; }
+.rack .rack-step:hover { background: rgb(255 201 58 / 0.45); border-radius: 8px; }
+/* As high as with colors, so nothing jumps. */
+.dye { min-height: 68px; }
+#wardrobe h3 { margin: 0 0 8px; font-size: 14px; }
+.swatches { display: flex; gap: 6px; }
+.swatch { flex: 0 1 38px; height: 38px; padding: 0; border: 2px solid #33406b; border-radius: 10px; background: var(--dye); color: #fff; font: 700 14px Rubik, system-ui, sans-serif; text-shadow: 0 0 3px #1d2b4f, 0 0 3px #1d2b4f, 0 0 2px #1d2b4f; cursor: pointer; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff6e6, 0 0 0 5px #0b7d74; }
+#wardrobe .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#wardrobe .actions button { padding: 11px 8px; font-size: 15px; }
+@media (max-height: 700px) {
+  #wardrobe { padding: 12px 16px; gap: 8px; }
+  .racks { gap: 3px; }
+  .rack-pick { min-height: 32px; padding: 4px 12px; }
+  .rack .rack-step { height: 32px; }
+  #wardrobe .actions button { padding: 8px; }
+}
+.menu-runner { position: absolute; cursor: pointer; }
+
 .leaderboard:empty { display: none; }
 .leaderboard { width: 100%; max-width: 100%; margin: 0 auto; text-align: left; }
 #leaderboard h3 { margin: 0 0 12px; font-size: 16px; text-align: center; }

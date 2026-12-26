@@ -37,6 +37,8 @@ export interface Shot {
   up: number;
   /** In a narrower window the view opens up, so the lanes and the edges of the roof still fit. */
   minAspect: number;
+  /** How much of the right side of the window is covered, in pixels: the picture is centered on the rest. */
+  aside?: () => number;
 }
 export const RUN_SHOT: Shot = { height: 4.9, back: 4.3, ahead: 3.9, up: 0, minAspect: 1.05 };
 
@@ -193,6 +195,9 @@ export class Stage {
     const narrow = Math.min(most, Math.max(1, this.shot.minAspect / aspect));
     const wide = Math.tan(((FOV + (this.calm ? 0 : 5 * this.rush)) * Math.PI) / 360) * narrow;
     this.camera.fov = (Math.atan(wide) * 360) / Math.PI;
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (this.shot.aside && width && height) this.camera.setViewOffset(width, height, this.shot.aside() / 2, 0, width, height);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 

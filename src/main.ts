@@ -22,6 +22,9 @@ import { mountSound, playEffect, restartMusic } from "./sound";
 import { Stage } from "./stage";
 import { rememberTutorial, tipAfter, tipAt, tutorialCourse, tutorialSeen } from "./tutorial";
 import { StartScreen, type EasyMode } from "./startScreen";
+import { loadOutfit, lookOn } from "./outfit";
+import { WardrobeScene } from "./wardrobeScene";
+import { WardrobeScreen } from "./wardrobeScreen";
 
 const $ = (id: string) => document.getElementById(id)!;
 // Registered first (capture phase) so the unlocking key never reaches the game.
@@ -75,7 +78,7 @@ interface Run {
   shown: { mistakes: number; score: number; multiplier: number };
 }
 
-const SCREENS = ["menu", "boards", "reading", "run", "result"] as const;
+const SCREENS = ["menu", "boards", "wardrobe", "reading", "run", "result"] as const;
 let screen: (typeof SCREENS)[number] = "menu";
 let run: Run | null = null;
 /** The article on the reading screen. */
@@ -104,6 +107,7 @@ function showMenu(): void {
 
 /** The main menu, where every visit starts. */
 function openHome(): void {
+  stage?.runner.wear(lookOn(loadOutfit(), new Date()));
   showMenu();
   startScreen.showHome(sharedSeed !== null);
 }
@@ -427,6 +431,7 @@ const input = new LetterInput(
   (letter) => {
     if (screen === "menu") startScreen.type(letter);
     if (screen === "boards") boards.type(letter);
+    if (screen === "wardrobe") wardrobe.type(letter);
     if (!run) return;
     // One time for both, or a jump could run out in between and its crash would never show.
     const at = Math.round(performance.now());
@@ -436,7 +441,7 @@ const input = new LetterInput(
   // Outside a run, keys such as Space belong to the buttons on screen, and Space
   // also does during a run when the player has tabbed to one.
   (letter) =>
-    screen === "menu" || screen === "boards"
+    screen === "menu" || screen === "boards" || screen === "wardrobe"
       ? /^[A-Z]$/.test(letter)
       : !!run?.playable && run.game.course.keys.test(letter) &&
         !(document.activeElement instanceof HTMLInputElement) &&
@@ -452,6 +457,7 @@ const startScreen = new StartScreen($("menu"), () => stage, {
     leaveTutorial();
   },
   boards: openBoards,
+  wardrobe: openWardrobe,
   tutorial: startTutorial,
   easy: (mode) => (mode === "score" ? startScore() : startEasy(mode)),
   article: openReading,
@@ -471,6 +477,18 @@ const boards = new BoardsScreen(
 function openBoards(): void {
   show("boards");
   boards.open();
+}
+const wardrobe = new WardrobeScreen(
+  $("wardrobe"),
+  (look) => stage?.runner.wear(look),
+  () => view instanceof WardrobeScene && view.turnAround(),
+  openHome,
+);
+function openWardrobe(): void {
+  if (!stage) return;
+  show("wardrobe");
+  view = new WardrobeScene(stage, () => innerWidth - $("wardrobe").getBoundingClientRect().left);
+  wardrobe.open();
 }
 $("reading-start").addEventListener("click", () => {
   const article = reading;
@@ -503,14 +521,16 @@ window.addEventListener("keydown", (e) => {
     if (onButton && e.key === "Enter") e.preventDefault();
     return;
   }
-  if (screen === "boards" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.ctrlKey || e.metaKey)) {
+  if (screen === "wardrobe" && !(e.altKey || e.ctrlKey || e.metaKey) && wardrobe.press(e)) {
+    e.preventDefault();
+  } else if (screen === "boards" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     boards.step(e.key === "ArrowLeft" ? -1 : 1);
   } else if (e.key === "Escape") {
     e.preventDefault();
     if (screen === "run") restart();
     else if (screen === "menu") startScreen.press("Esc");
-    else if (screen === "boards") openHome();
+    else if (screen === "boards" || screen === "wardrobe") openHome();
     else openLevels(reading?.level);
   } else if (e.key === "Enter" && screen === "menu" && !onButton && !(e.target instanceof HTMLAnchorElement)) {
     e.preventDefault();

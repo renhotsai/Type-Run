@@ -24,6 +24,7 @@ export interface StartActions {
   /** The answer of a new player: with the tutorial first or without. */
   answer: (tutorial: boolean) => void;
   boards: () => void;
+  wardrobe: () => void;
   tutorial: () => void;
   easy: (mode: EasyMode) => void;
   article: (article: Article) => void;
@@ -42,6 +43,8 @@ export class StartScreen {
   private buttons: HTMLElement[] = [];
   private scene: MenuScene | null = null;
   private lit = -1;
+  /** Lies over the runner on the main menu. */
+  private runner: HTMLElement | null = null;
   private leaving = false;
   /** Typed while the runner was still on the way, meant for the next set of lanes. */
   private typedAhead: string | null = null;
@@ -62,8 +65,11 @@ export class StartScreen {
     ], 0, [
       { key: "L", name: "Leaderboard", note: "The top 10", pick: this.on.boards },
       { key: "T", name: "Tutorial", note: "How to play", pick: this.on.tutorial },
+      // Clothes only show in 3D.
+      ...(this.stage() ? [{ key: "W", name: "Wardrobe", note: "Dress to run", pick: this.on.wardrobe }] : []),
     ]);
     this.root.classList.add("home");
+    this.addRunner();
   }
 
   /** For new players, before their first run. */
@@ -112,6 +118,17 @@ export class StartScreen {
     this.addBack();
   }
 
+  /** Clicking the runner opens the wardrobe too. Only for the mouse, since the keyboard has the sign. */
+  private addRunner(): void {
+    const i = this.choices.findIndex(({ key }) => key === "W");
+    if (i < 0) return;
+    this.runner = element("div", "menu-runner");
+    this.runner.addEventListener("click", () => this.pick(i));
+    this.runner.addEventListener("pointerenter", () => this.light(i));
+    this.runner.addEventListener("pointerleave", () => this.light(-1));
+    this.root.append(this.runner);
+  }
+
   private addBack(label = "Change level (Esc)", go = this.on.levels): void {
     this.back = go;
     const back = element("button", "secondary menu-back", label);
@@ -145,6 +162,7 @@ export class StartScreen {
     this.leaving = false;
     this.typedAhead = null;
     this.back = null;
+    this.runner = null;
     this.root.classList.remove("home");
     const choices: Choice[] = [...lanes, ...sides];
     this.choices = choices;
@@ -176,18 +194,20 @@ export class StartScreen {
     if (!scene) return;
     scene.frame(now);
     if (this.root.hidden) return;
-    this.buttons.forEach((button, i) => {
-      const corners = scene.outline(i);
-      const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
-      const [left, top] = [Math.min(...xs), Math.min(...ys)];
-      const px = (n: number) => `${Math.round(n)}px`;
-      // Cut to the lane, or it would lie over the ones next to it.
-      const shape = corners.map(({ x, y }) => `${px(x - left)} ${px(y - top)}`).join();
-      const place = `left:${px(left)};top:${px(top)};width:${px(Math.max(...xs) - left)};height:${px(Math.max(...ys) - top)};clip-path:polygon(${shape})`;
-      if (button.dataset.place === place) return;
-      button.dataset.place = place; // writing the style every frame would lay out the page again
-      button.style.cssText = place;
-    });
+    if (this.runner) this.place(this.runner, scene.runnerOutline());
+    this.buttons.forEach((button, i) => this.place(button, scene.outline(i)));
+  }
+
+  private place(button: HTMLElement, corners: Array<{ x: number; y: number }>): void {
+    const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    const px = (n: number) => `${Math.round(n)}px`;
+    // Cut to the lane, or it would lie over the ones next to it.
+    const shape = corners.map(({ x, y }) => `${px(x - left)} ${px(y - top)}`).join();
+    const place = `left:${px(left)};top:${px(top)};width:${px(Math.max(...xs) - left)};height:${px(Math.max(...ys) - top)};clip-path:polygon(${shape})`;
+    if (button.dataset.place === place) return;
+    button.dataset.place = place; // writing the style every frame would lay out the page again
+    button.style.cssText = place;
   }
 
   private pick(i: number): void {
