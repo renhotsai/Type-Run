@@ -1,7 +1,7 @@
 # Claude reviews every pull request automatically and leaves the review on the PR.
 #
-# - The review covers bugs and security, plus a UI check (player-facing text and
-#   visible UX) when the PR touches the UI.
+# - The review covers bugs and security and performance on every PR, plus UI
+#   (copy and looks) and UX (flows, feedback, accessibility) when the PR touches the UI.
 # - A review runs when a PR is opened, gets new commits, is reopened or leaves draft.
 # - The review comment ends with a hidden marker for the commit it reviewed. Only
 #   when that marker is on the PR does the PR get the `claude-reviewed` label.
@@ -164,25 +164,33 @@ jobs:
             current directory; read the diff with `gh pr diff ${{ matrix.pr }}` and
             open the changed files for context.
 
-            Report only real problems: bugs, wrong behaviour, broken edge cases,
-            crashes, and security issues. Leave out style and naming nitpicks.
-            For each problem give the file and line, what goes wrong, and a fix.
-            If you find nothing, say so in one line.
+            Type Run is a browser typing game drawn with three.js, played on a
+            desktop browser with a physical keyboard (no touch controls yet).
+            Review only what this PR changes, and report only real problems,
+            each with the file and line, what goes wrong, and a concrete fix.
+            Leave out code style, naming and formatting nitpicks. Use these
+            headings, and write "沒有問題" under a heading with nothing to report:
 
-            UI check: also do this when the diff touches what players see or read:
-            `index.html`, `src/style.css`, screens, menus, panels, the tutorial,
-            labels, or any player-facing text in the code. Look at the changed UI
-            and its text, and report under a separate "UI" heading:
-            - Copy that reads as machine-written or templated: filler words,
-              hype, vague or stiff phrasing, inconsistent terms or tone with the
-              rest of the game, typos.
-            - Visible UX problems: unclear or missing feedback, controls or keys
-              the player can't discover, text that can overflow or be hard to
-              read, broken focus or keyboard use, layouts that only work at one
-              size.
-            - Generic, template-looking choices that clash with the game's look.
-            Quote the exact text and suggest a concrete rewrite or fix. Skip this
-            section when the diff touches no UI.
+            1. Bugs and security (every PR): wrong behaviour, broken edge cases,
+               crashes, data loss, and security issues.
+            2. Performance (every PR): work added to the render or game loop,
+               per-frame allocations, three.js objects (geometry, materials,
+               textures) created without reuse or disposal, needless redraws or
+               DOM updates, heavy or blocking asset loading, and bundle size
+               growth from new dependencies or large assets.
+            3. UI (only when the PR touches what players see or read:
+               `index.html`, `src/style.css`, screens, menus, panels, the
+               tutorial, labels, or player-facing text in the code): copy that
+               reads as machine-written or templated (filler, hype, vague or
+               stiff wording, typos), terms or tone that don't match the rest of
+               the game, and visuals that look generic or clash with the game's
+               existing look. Quote the exact text and suggest a rewrite.
+            4. UX (same condition as UI): unclear or missing feedback, flows that
+               confuse or trap the player, keys or controls the player can't
+               discover, keyboard and focus problems, accessibility (contrast,
+               readable sizes, reduced motion, screen-reader labels on controls),
+               and layouts that break at small or very wide window sizes.
+            Leave out headings 3 and 4 when the PR touches no UI.
 
             Write the review in Traditional Chinese (繁體中文). Code, file names
             and identifiers stay as they are.
