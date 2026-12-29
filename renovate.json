@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended",
     "group:all",
-    "schedule:weekly"
+    "schedule:monthly"
   ],
   "timezone": "America/Toronto",
   "prConcurrentLimit": 1
