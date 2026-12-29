@@ -1,5 +1,7 @@
 # Claude reviews every pull request automatically and leaves the review on the PR.
 #
+# - The review covers bugs and security, plus a UI check (player-facing text and
+#   visible UX) when the PR touches the UI.
 # - A review runs when a PR is opened, gets new commits, is reopened or leaves draft.
 # - The review comment ends with a hidden marker for the commit it reviewed. Only
 #   when that marker is on the PR does the PR get the `claude-reviewed` label.
@@ -166,6 +168,21 @@ jobs:
             crashes, and security issues. Leave out style and naming nitpicks.
             For each problem give the file and line, what goes wrong, and a fix.
             If you find nothing, say so in one line.
+
+            UI check: also do this when the diff touches what players see or read:
+            `index.html`, `src/style.css`, screens, menus, panels, the tutorial,
+            labels, or any player-facing text in the code. Look at the changed UI
+            and its text, and report under a separate "UI" heading:
+            - Copy that reads as machine-written or templated: filler words,
+              hype, vague or stiff phrasing, inconsistent terms or tone with the
+              rest of the game, typos.
+            - Visible UX problems: unclear or missing feedback, controls or keys
+              the player can't discover, text that can overflow or be hard to
+              read, broken focus or keyboard use, layouts that only work at one
+              size.
+            - Generic, template-looking choices that clash with the game's look.
+            Quote the exact text and suggest a concrete rewrite or fix. Skip this
+            section when the diff touches no UI.
 
             Write the review in Traditional Chinese (繁體中文). Code, file names
             and identifiers stay as they are.
