@@ -35,8 +35,13 @@ const ROOF_END = -4.4;
 const KEY = { width: 2.4, depth: 1.1, z: -1.55 };
 const BOARD_HEIGHT = 0.95;
 const BOARD_BOTTOM = 0.72;
-/** The small signs next to the runner, low enough to see the lanes over them. The first stands on the right, the second mirrored on the left. */
-const SIDE = { letter: 1, letterSize: 0.72, x: 2.02, width: 1.24, height: 0.48, bottom: 0.1, z: 0.22 };
+/** The small signs around the runner, low enough to see the lanes over them. `to` is 1 on the right and -1 on the left. */
+const SIDE = { letterSize: 0.72, height: 0.48, bottom: 0.1 };
+const SIDES = [
+  { to: 1, letter: 1, x: 2.02, width: 1.24, z: 0.22 },
+  { to: -1, letter: 1, x: 2.02, width: 1.24, z: 0.22 },
+  { to: 1, letter: 1.58, x: 2.5, width: 1.06, z: -1.35 },
+];
 
 const letterGeometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const faceGeometry = new PlaneGeometry(1, 1);
@@ -47,11 +52,6 @@ const PROP: Record<Exclude<Scenery, "hole">, BufferGeometry> = {
   hurdle: PROPS.high_barrier!,
   platform: PROPS.wall!,
 };
-
-/** 1 for the side sign on the right, -1 for the one on the left. */
-function mirror(side: number): number {
-  return side ? -1 : 1;
-}
 
 /** The roof where the player picks a lane: the runner waits, and runs to the letter that is typed. */
 export class MenuScene {
@@ -101,9 +101,9 @@ export class MenuScene {
       this.addBillboard(lane, x, BOARD_BOTTOM, BILLBOARDS, width, BOARD_HEIGHT);
     });
     sides.forEach((side, i) => {
-      const to = mirror(i);
-      this.addLetter(to * SIDE.letter, SIDE.z, SIDE.letterSize, SIDE.letterSize);
-      this.addBillboard(side, to * SIDE.x, SIDE.bottom, SIDE.z, SIDE.width, SIDE.height);
+      const { to, letter, x, width, z } = SIDES[i];
+      this.addLetter(to * letter, z, SIDE.letterSize, SIDE.letterSize);
+      this.addBillboard(side, to * x, SIDE.bottom, z, width, SIDE.height);
     });
     this.floor(roof, (filled + ROOF_WIDTH / 2) / 2, ROOF_WIDTH / 2 - filled, OBSTACLES + ROW / 2, OBSTACLES - ROW / 2);
     this.point(-1);
@@ -180,17 +180,17 @@ export class MenuScene {
   /** The outline of a choice in the picture, in pixels: around its billboard and its letter. */
   outline(choice: number): Array<{ x: number; y: number }> {
     if (choice >= this.lanes.length) {
-      const to = mirror(choice - this.lanes.length);
-      const left = SIDE.letter - SIDE.letterSize / 2;
-      const right = SIDE.x + SIDE.width / 2 + 0.05;
+      const { to, letter, x, width, z } = SIDES[choice - this.lanes.length];
+      const left = letter - SIDE.letterSize / 2;
+      const right = x + width / 2 + 0.05;
       const top = SIDE.bottom + SIDE.height + 0.06;
       return [
-        this.stage.locate(to * left, 0, SIDE.z - SIDE.letterSize / 2),
-        this.stage.locate(to * (SIDE.x - SIDE.width / 2 - 0.05), top, SIDE.z),
-        this.stage.locate(to * right, top, SIDE.z),
-        this.stage.locate(to * right, 0, SIDE.z),
-        this.stage.locate(to * (SIDE.letter + SIDE.letterSize / 2), 0, SIDE.z + SIDE.letterSize / 2),
-        this.stage.locate(to * left, 0, SIDE.z + SIDE.letterSize / 2),
+        this.stage.locate(to * left, 0, z - SIDE.letterSize / 2),
+        this.stage.locate(to * (x - width / 2 - 0.05), top, z),
+        this.stage.locate(to * right, top, z),
+        this.stage.locate(to * right, 0, z),
+        this.stage.locate(to * (letter + SIDE.letterSize / 2), 0, z + SIDE.letterSize / 2),
+        this.stage.locate(to * left, 0, z + SIDE.letterSize / 2),
       ];
     }
     const x = this.laneX(choice);
@@ -202,6 +202,11 @@ export class MenuScene {
       this.stage.locate(x + to, 0, LETTERS + 0.65),
     ];
     return [...side(-half), ...side(half).reverse()];
+  }
+
+  /** Around the runner on the starting place. */
+  runnerOutline(): Array<{ x: number; y: number }> {
+    return [[-0.3, 1.05], [0.3, 1.05], [0.3, 0], [-0.3, 0]].map(([x, y]) => this.stage.locate(x, y, START));
   }
 
   frame(now: number): void {

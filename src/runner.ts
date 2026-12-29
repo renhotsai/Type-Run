@@ -1,15 +1,7 @@
-import { CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry, type BufferGeometry } from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { DoubleSide, Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry } from "three";
+import { ARM, CUTS, Fitting, LEG, type Joints } from "./clothes";
+import { RACKS, lookOn, plainOutfit, type Look, type Slot } from "./outfit";
 
-const HOODIE = "#e23d3d";
-const PANTS = "#26345c";
-const SKIN = "#8d5a3b";
-const HAIR = "#23202e";
-const SHOES = "#ffffff";
-const BAG = "#f2a51f";
-
-const LEG = 0.27;
-const ARM = 0.21;
 const HIP_HEIGHT = 0.6;
 
 /** Joint angles in radians. For arms, legs and elbows forward is positive, for the body and knees backward is. */
@@ -62,26 +54,18 @@ export class Runner {
   private hips = new Group();
   private torso = new Group();
   private head = new Group();
-  private legs = [limb(0.075, LEG, PANTS), limb(0.075, LEG, PANTS)];
-  private arms = [limb(0.055, ARM, HOODIE), limb(0.055, ARM, HOODIE)];
+  private legs = [limb(LEG), limb(LEG)];
+  private arms = [limb(ARM), limb(ARM)];
   private stars = new Group();
   private now: Pose = { ...STAND };
+  /** What is on each part of the body, to change only what is different. */
+  private worn = new Map<Slot, { made: string; fitting: Fitting }>();
 
   constructor() {
     this.root.add(this.hips);
-    this.hips.add(this.torso, part(new CapsuleGeometry(0.13, 0.06, 6, 14), PANTS));
-
-    const chest = part(new CapsuleGeometry(0.15, 0.2, 6, 16), HOODIE);
-    chest.position.y = 0.2;
-    const bag = part(new RoundedBoxGeometry(0.23, 0.29, 0.13, 2, 0.04), BAG);
-    bag.position.set(0, 0.22, 0.18);
+    this.hips.add(this.torso);
+    this.torso.add(this.head);
     this.head.position.y = 0.44;
-    const face = part(new SphereGeometry(0.16, 20, 16), SKIN);
-    const hair = part(new SphereGeometry(0.176, 20, 16, 0, Math.PI * 2, 0, 1.75), HAIR);
-    face.position.y = hair.position.y = 0.13;
-    hair.rotation.x = 0.45;
-    this.head.add(face, hair);
-    this.torso.add(chest, bag, this.head);
 
     const geometry = starGeometry();
     const gold = new MeshBasicMaterial({ color: "#ffd23f", side: DoubleSide });
@@ -92,19 +76,32 @@ export class Runner {
 
     this.legs.forEach((leg, i) => {
       leg.upper.position.x = i ? 0.085 : -0.085;
-      const shoe = part(new RoundedBoxGeometry(0.13, 0.1, 0.25, 2, 0.04), SHOES);
-      shoe.position.set(0, -LEG - 0.02, -0.05);
-      leg.lower.add(shoe);
       this.hips.add(leg.upper);
     });
     this.arms.forEach((arm, i) => {
       arm.upper.position.set(i ? 0.18 : -0.18, 0.33, 0);
-      const hand = part(new SphereGeometry(0.062, 12, 10), SKIN);
-      hand.position.y = -ARM - 0.05;
-      arm.lower.add(hand);
       this.torso.add(arm.upper);
     });
+    this.wear(lookOn(plainOutfit(), new Date()));
     this.apply();
+  }
+
+  wear(look: Look): void {
+    for (const { slot } of RACKS) {
+      const { item, color } = look[slot];
+      const made = `${item} ${color}`;
+      const old = this.worn.get(slot);
+      if (old?.made === made) continue;
+      old?.fitting.remove();
+      const fitting = new Fitting(this.joints);
+      CUTS[item](fitting, color);
+      this.worn.set(slot, { made, fitting });
+    }
+  }
+
+  private get joints(): Joints {
+    const { hips, torso, head, legs, arms } = this;
+    return { hips, torso, head, thighs: legs.map((leg) => leg.upper), shins: legs.map((leg) => leg.lower), arms: arms.map((arm) => arm.upper), forearms: arms.map((arm) => arm.lower) };
   }
 
   /** Ease toward a pose, quickly enough that one move runs into the next. */
@@ -242,23 +239,10 @@ function starGeometry(): ShapeGeometry {
   return new ShapeGeometry(shape);
 }
 
-function part(geometry: BufferGeometry, color: string): Mesh {
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: 0.85 }));
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Two bones that hang down from their joints. */
-function limb(radius: number, length: number, color: string): { upper: Group; lower: Group } {
-  const bone = () => {
-    const mesh = part(new CapsuleGeometry(radius, length, 6, 12), color);
-    mesh.position.y = -length / 2;
-    const joint = new Group();
-    joint.add(mesh);
-    return joint;
-  };
-  const upper = bone();
-  const lower = bone();
+/** Two bones that hang down from their joints. What they look like is up to the clothes. */
+function limb(length: number): { upper: Group; lower: Group } {
+  const upper = new Group();
+  const lower = new Group();
   lower.position.y = -length;
   upper.add(lower);
   return { upper, lower };
