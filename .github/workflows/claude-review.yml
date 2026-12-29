@@ -1,0 +1,207 @@
+# Claude reviews every pull request automatically and leaves the review on the PR.
+#
+# - A review runs when a PR is opened, gets new commits, is reopened or leaves draft.
+# - The review comment ends with a hidden marker for the commit it reviewed. Only
+#   when that marker is on the PR does the PR get the `claude-reviewed` label.
+# - New commits take the label off, so the new head commit is reviewed again.
+# - Every 3 hours (and on demand from the Actions tab) a sweep reviews every open
+#   PR whose head commit has no review yet. A run that failed on a usage limit is
+#   therefore finished by the next sweep after the limit resets.
+#
+# Needs: the Claude GitHub App on this repo and the CLAUDE_CODE_OAUTH_TOKEN secret
+# (from `claude setup-token`).
+
+name: Claude PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  LABEL: claude-reviewed
+  # Only comments from Claude or the repo owner count as a review, so a stranger
+  # can't post the marker on this public repo to skip a review.
+  TRUSTED_BODIES: >-
+    .[] | select(.user.login == "claude[bot]" or .user.login == "github-actions[bot]"
+    or .author_association == "OWNER") | .body
+
+jobs:
+  plan:
+    name: Find PRs to review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      issues: write # labels on PRs go through the issues API
+    outputs:
+      prs: ${{ steps.plan.outputs.prs }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          # True when a review comment for this exact commit is already on the PR.
+          has_review() {
+            local bodies
+            bodies=$(gh api --paginate "repos/$REPO/issues/$1/comments?per_page=100" --jq "$TRUSTED_BODIES")
+            grep -qF "<!-- claude-review sha=$2 -->" <<<"$bodies"
+          }
+
+          if [ "$EVENT" = "pull_request" ]; then
+            candidates="$EVENT_PR"
+          else
+            candidates=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].number')
+          fi
+
+          todo=()
+          for pr in $candidates; do
+            info=$(gh api "repos/$REPO/pulls/$pr")
+            state=$(jq -r '.state' <<<"$info")
+            draft=$(jq -r '.draft' <<<"$info")
+            head_repo=$(jq -r '.head.repo.full_name // ""' <<<"$info")
+            sha=$(jq -r '.head.sha' <<<"$info")
+            labelled=$(jq -r --arg l "$LABEL" '[.labels[].name] | index($l) != null' <<<"$info")
+
+            # Forks get no secrets and their code is not trusted here.
+            if [ "$state" != "open" ] || [ "$draft" = "true" ] || [ "$head_repo" != "$REPO" ]; then
+              echo "#$pr: skipped (state=$state draft=$draft head=$head_repo)"
+              continue
+            fi
+
+            if has_review "$pr" "$sha"; then
+              echo "#$pr: ${sha:0:7} already reviewed"
+              if [ "$labelled" != "true" ]; then
+                gh api "repos/$REPO/issues/$pr/labels" -f "labels[]=$LABEL" >/dev/null || true
+              fi
+              continue
+            fi
+
+            # The label belongs to an older commit: take it off until this one is reviewed.
+            if [ "$labelled" = "true" ]; then
+              gh api -X DELETE "repos/$REPO/issues/$pr/labels/$LABEL" >/dev/null || true
+            fi
+            echo "#$pr: ${sha:0:7} needs a review"
+            todo+=("$pr")
+          done
+
+          if [ ${#todo[@]} -eq 0 ]; then
+            echo 'prs=[]' >> "$GITHUB_OUTPUT"
+          else
+            echo "prs=$(printf '%s\n' "${todo[@]}" | jq -cs 'map(tonumber)')" >> "$GITHUB_OUTPUT"
+          fi
+
+  review:
+    name: Review PR #${{ matrix.pr }}
+    needs: plan
+    if: needs.plan.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        pr: ${{ fromJSON(needs.plan.outputs.prs) }}
+    # One review at a time per PR, so a push and a sweep never review it twice at once.
+    concurrency:
+      group: claude-review-pr-${{ matrix.pr }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write # the action trades this for a Claude GitHub App token
+    steps:
+      - name: Check the PR still needs a review
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ matrix.pr }}
+        run: |
+          set -euo pipefail
+          info=$(gh api "repos/$REPO/pulls/$PR")
+          sha=$(jq -r '.head.sha' <<<"$info")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          bodies=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq "$TRUSTED_BODIES")
+          if [ "$(jq -r '.state' <<<"$info")" != "open" ] || [ "$(jq -r '.draft' <<<"$info")" = "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "PR is closed or draft"
+          elif grep -qF "<!-- claude-review sha=$sha -->" <<<"$bodies"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "${sha:0:7} was reviewed meanwhile"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the PR
+        if: steps.check.outputs.skip == 'false'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.check.outputs.sha }}
+          fetch-depth: 1
+
+      - name: Review with Claude
+        if: steps.check.outputs.skip == 'false'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ matrix.pr }}
+            HEAD COMMIT: ${{ steps.check.outputs.sha }}
+
+            Review this pull request. The PR's head commit is checked out in the
+            current directory; read the diff with `gh pr diff ${{ matrix.pr }}` and
+            open the changed files for context.
+
+            Report only real problems: bugs, wrong behaviour, broken edge cases,
+            crashes, and security issues. Leave out style and naming nitpicks.
+            For each problem give the file and line, what goes wrong, and a fix.
+            If you find nothing, say so in one line.
+
+            Write the review in Traditional Chinese (繁體中文). Code, file names
+            and identifiers stay as they are.
+
+            Post exactly one comment with `gh pr comment ${{ matrix.pr }} --body-file <file>`.
+            Its first line is "## Claude review" and its very last line must be
+            exactly this, unchanged:
+            <!-- claude-review sha=${{ steps.check.outputs.sha }} -->
+
+            Do not change files, push, approve, or merge.
+          claude_args: |
+            --allowedTools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Glob,Grep,Write"
+
+      # Label only once the review is really on the PR. A run that stopped on a
+      # usage limit leaves no marker, so the next sweep reviews the PR again.
+      - name: Confirm the review is posted and add the label
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ matrix.pr }}
+          SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          bodies=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq "$TRUSTED_BODIES")
+          if ! grep -qF "<!-- claude-review sha=$SHA -->" <<<"$bodies"; then
+            echo "::error::No review comment for ${SHA:0:7} on #$PR; the next sweep will try again."
+            exit 1
+          fi
+          # A newer push during the review gets its own review; no label for it yet.
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.sha')
+          if [ "$head" != "$SHA" ]; then
+            echo "Head moved to ${head:0:7}; leaving the label off."
+            exit 0
+          fi
+          gh api "repos/$REPO/labels" -f name="$LABEL" -f color=0E8A16 \
+            -f description="Claude reviewed the PR's current head commit" >/dev/null 2>&1 || true
+          gh api "repos/$REPO/issues/$PR/labels" -f "labels[]=$LABEL" >/dev/null
+          echo "#$PR labelled $LABEL"
