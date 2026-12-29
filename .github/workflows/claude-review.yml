@@ -4,7 +4,7 @@
 #   and QA: scope and regressions, bugs, security, performance, missing tests,
 #   maintainability, dependencies, browser compatibility, plus UI and UX when the
 #   PR touches the UI. It ends with findings by severity, manual QA steps and a
-#   verdict (可以 merge / 要修改).
+#   verdict (Ready to merge / Changes requested), in English.
 # - A review runs when a PR is opened, gets new commits, is reopened or leaves draft.
 # - The review comment ends with a hidden marker for the commit it reviewed. Only
 #   when that marker is on the PR does the PR get the `claude-reviewed` label.
@@ -267,28 +267,28 @@ jobs:
               motion, labels on controls), layouts that break at small or very
               wide windows.
 
-            Write the review in Traditional Chinese (繁體中文). Code, file names and
-            identifiers stay as they are. Each finding gives its area, the file and
+            Write the review in English. Each finding gives its area, the file and
             line, what goes wrong and a concrete fix. Report only real findings.
             Use exactly this layout:
 
             ## Claude review
             One line: what the PR does, and the tests/build result.
-            ### 🔴 必須修改
+            ### 🔴 Must fix
             Findings that block merging: bugs, security, failing tests or build,
             regressions, unintended changes outside the scope.
-            ### 🟡 建議修改
+            ### 🟡 Should fix
             Worth fixing: missing tests, performance, maintainability, UX.
-            ### ⚪ 小建議
+            ### ⚪ Nice to have
             Small improvements, including UI copy.
-            (Write "無" under a severity with no findings.)
-            ### 已檢查
+            (Write "None" under a severity with no findings.)
+            ### Checked
             One line listing the areas above that you checked and found fine.
-            ### QA 測試步驟
+            ### QA steps
             3 to 8 numbered manual steps to verify this PR on its Vercel preview,
             including at least one step that checks nothing around it broke.
-            ### 結論
-            **可以 merge** when there is nothing under 🔴, otherwise **要修改**,
+            ### Verdict
+            **Ready to merge** when there is nothing under 🔴, otherwise
+            **Changes requested**,
             with one line why.
 
             Post exactly one comment with `gh pr comment ${{ matrix.pr }} --body-file <file>`.
