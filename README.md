@@ -26,7 +26,7 @@ Every visit starts on the main menu. The first time, Play asks whether you want 
 
 ## Wardrobe
 
-W on the main menu, or a click on the runner. Hat, top, pants, shoes and bag mix freely, in 8 colors each; skin and hair have colors too. Up and down pick a part, left and right change it, the numbers pick a color. Everything is free, counts at once and is kept in the browser (`type-run-outfit` in local storage). The Christmas clothes are there in December only, by the clock of the computer. In January the clothes from before them are back.
+W on the main menu, or a click on the runner. Hat, top, pants, shoes and bag mix freely, in 8 colors each; skin and hair have colors too. Up and down pick a part, left and right change it, the numbers pick a color. Everything is free, counts at once and is kept in the browser (`type-run-outfit` in local storage). Seasonal clothes come and go by the clock of the computer: the Christmas set in December, the Lunar New Year set from two weeks before the day to two weeks after it (the dates are listed in `src/outfit.ts`, up to 2036). Afterwards the clothes from before them are back. On localhost and preview deployments, `?date=2027-02-06` in the address shows the wardrobe of that day.
 
 To add an item, list it in `RACKS` in `src/outfit.ts` and make it in `CUTS` in `src/clothes.ts`; a test checks that both have it.
 
