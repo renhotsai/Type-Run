@@ -59,6 +59,9 @@ type Cut = (fit: Fitting, color: string) => void;
 const SANTA_RED = "#cf1f33";
 const FUR = "#fffaf0";
 const LEATHER = "#1f1d26";
+const LUCKY_RED = "#c8102e";
+const GOLD = "#f5b81c";
+const INK = "#1f1d26";
 
 const bone = (radius: number, length: number) => new CapsuleGeometry(radius, length, 6, 12);
 
@@ -108,13 +111,55 @@ export const CUTS: Record<string, Cut> = {
   },
   joggers: trousers,
   "santa-pants": (fit) => trousers(fit, SANTA_RED),
+  "lantern-pants": (fit) => {
+    trousers(fit, INK);
+    for (const shin of fit.joints.shins) {
+      // Wide below the knee and gathered at the ankle.
+      fit.add(shin, new SphereGeometry(0.1, 16, 12), INK, { y: -LEG / 2, sy: 1.25 });
+      fit.add(shin, new TorusGeometry(0.076, 0.018, 8, 18), GOLD, { y: -LEG + 0.04, rx: Math.PI / 2 });
+    }
+  },
   sneakers: shoes,
+  "kungfu-shoes": (fit) => {
+    for (const shin of fit.joints.shins) {
+      fit.add(shin, new RoundedBoxGeometry(0.125, 0.075, 0.245, 2, 0.035), INK, { y: -LEG - 0.008, z: -0.05 });
+      fit.add(shin, new BoxGeometry(0.128, 0.028, 0.235), FUR, { y: -LEG - 0.056, z: -0.05 });
+    }
+  },
   "santa-boots": (fit) => {
     shoes(fit, LEATHER);
     for (const shin of fit.joints.shins) {
       fit.add(shin, new CylinderGeometry(0.088, 0.08, 0.16, 14), LEATHER, { y: -LEG + 0.06 });
       trim(fit, shin, 0.078, -LEG + 0.14);
     }
+  },
+  "lion-head": (fit) => {
+    const { head } = fit.joints;
+    // Big and round over the whole head, with the face of the lion to the front (-z).
+    fit.add(head, new SphereGeometry(0.205, 22, 14, 0, Math.PI * 2, 0, 1.75), LUCKY_RED, { y: 0.14, rx: 0.25 });
+    fit.add(head, new TorusGeometry(0.197, 0.03, 8, 24), GOLD, { y: 0.135, rx: Math.PI / 2 + 0.25 });
+    fit.add(head, new ConeGeometry(0.05, 0.13, 10), GOLD, { y: 0.39, z: -0.02, rx: -0.15 });
+    fit.add(head, new SphereGeometry(0.04, 12, 10), FUR, { y: 0.35, z: 0.09 });
+    for (const side of [-1, 1]) {
+      fit.add(head, new SphereGeometry(0.075, 14, 10), LUCKY_RED, { x: side * 0.2, y: 0.26, sz: 0.5 });
+      fit.add(head, new SphereGeometry(0.045, 12, 10), GOLD, { x: side * 0.2, y: 0.26, sz: 0.9 });
+      fit.add(head, new SphereGeometry(0.058, 12, 10), FUR, { x: side * 0.08, y: 0.25, z: -0.17 });
+      fit.add(head, new SphereGeometry(0.028, 10, 8), INK, { x: side * 0.08, y: 0.25, z: -0.222 });
+    }
+    // The mane, seen from behind in a run.
+    for (const x of [-0.13, -0.065, 0, 0.065, 0.13]) {
+      fit.add(head, new SphereGeometry(0.045, 10, 8), FUR, { x, y: 0.085, z: 0.17 - x * x * 2 });
+    }
+  },
+  "tang-jacket": (fit) => {
+    const { torso, forearms } = fit.joints;
+    shirt(fit, LUCKY_RED);
+    fit.add(torso, new CylinderGeometry(0.153, 0.168, 0.1, 18), LUCKY_RED, { y: 0.04 });
+    fit.add(torso, new TorusGeometry(0.165, 0.016, 8, 24), GOLD, { y: -0.01, rx: Math.PI / 2 });
+    fit.add(torso, new TorusGeometry(0.092, 0.022, 8, 20), GOLD, { y: 0.385, rx: Math.PI / 2 });
+    // The knotted buttons down the front.
+    for (const y of [0.31, 0.22, 0.13]) fit.add(torso, new BoxGeometry(0.11, 0.022, 0.02), GOLD, { y, z: -0.152 });
+    for (const forearm of forearms) fit.add(forearm, new TorusGeometry(0.056, 0.017, 8, 16), GOLD, { y: -ARM + 0.02, rx: Math.PI / 2 });
   },
   backpack: (fit, color) => fit.add(fit.joints.torso, new RoundedBoxGeometry(0.23, 0.29, 0.13, 2, 0.04), color, { y: 0.22, z: 0.18 }),
   "gift-sack": (fit) => {
@@ -128,6 +173,15 @@ export const CUTS: Record<string, Cut> = {
     fit.add(torso, new BoxGeometry(0.03, 0.125, 0.105), "#ffd23f", { x: -0.045, y: 0.4, z: 0.19, rz: 0.2 });
     fit.add(torso, new BoxGeometry(0.09, 0.1, 0.08), "#2f86dc", { x: 0.06, y: 0.39, z: 0.2, rz: -0.25 });
     fit.add(torso, new BoxGeometry(0.095, 0.025, 0.085), FUR, { x: 0.06, y: 0.39, z: 0.2, rz: -0.25 });
+  },
+  "red-envelope": (fit) => {
+    const { torso } = fit.joints;
+    fit.add(torso, new RoundedBoxGeometry(0.27, 0.37, 0.07, 2, 0.02), GOLD, { y: 0.23, z: 0.17 });
+    fit.add(torso, new RoundedBoxGeometry(0.23, 0.33, 0.08, 2, 0.015), LUCKY_RED, { y: 0.23, z: 0.175 });
+    // The flap and the round seal on it.
+    fit.add(torso, new BoxGeometry(0.23, 0.018, 0.01), GOLD, { y: 0.31, z: 0.218 });
+    fit.add(torso, new CylinderGeometry(0.052, 0.052, 0.015, 20), GOLD, { y: 0.27, z: 0.22, rx: Math.PI / 2 });
+    fit.add(torso, new BoxGeometry(0.035, 0.035, 0.005), LUCKY_RED, { y: 0.27, z: 0.23, rz: Math.PI / 4 });
   },
   skin: (fit, color) => {
     fit.add(fit.joints.head, new SphereGeometry(0.16, 20, 16), color, { y: 0.13 });

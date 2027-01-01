@@ -1,5 +1,5 @@
 import { element } from "./dom";
-import { RACKS, itemsOn, loadOutfit, lookOn, plainOutfit, randomOutfit, saveOutfit, withColor, withItem, type Look, type Outfit } from "./outfit";
+import { RACKS, itemsOn, loadOutfit, lookOn, plainOutfit, randomOutfit, saveOutfit, wardrobeDate, withColor, withItem, type Look, type Outfit } from "./outfit";
 
 type Rack = (typeof RACKS)[number];
 
@@ -51,7 +51,7 @@ export class WardrobeScreen {
   }
 
   open(): void {
-    this.today = new Date();
+    this.today = wardrobeDate(location.href);
     this.outfit = loadOutfit();
     this.current = 0;
     this.rows = RACKS.map((rack) => ({ rack, items: itemsOn(rack, this.today) }))

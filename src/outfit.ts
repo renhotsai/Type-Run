@@ -7,13 +7,15 @@ export interface Color {
   value: string;
 }
 
+export type Season = "christmas" | "lunar-new-year";
+
 export interface Item {
   id: string;
   name: string;
   /** Comes in the colors of its slot. The others have their own. */
   dyed?: boolean;
-  /** Only there in December. */
-  christmas?: boolean;
+  /** Only there at that time of the year. */
+  season?: Season;
 }
 
 interface Rack {
@@ -57,11 +59,11 @@ const HAIR_COLORS: readonly Color[] = [
 
 /** Everything there is to wear, in the order of the wardrobe. */
 export const RACKS: readonly Rack[] = [
-  { slot: "hat", name: "Hat", items: [{ id: "none", name: "No hat" }, { id: "santa-hat", name: "Santa hat", christmas: true }], colors: DYES, color: "#e23d3d" },
-  { slot: "top", name: "Top", items: [{ id: "hoodie", name: "Hoodie", dyed: true }, { id: "santa-coat", name: "Santa coat", christmas: true }], colors: DYES, color: "#e23d3d" },
-  { slot: "pants", name: "Pants", items: [{ id: "joggers", name: "Joggers", dyed: true }, { id: "santa-pants", name: "Santa pants", christmas: true }], colors: DYES, color: "#26345c" },
-  { slot: "shoes", name: "Shoes", items: [{ id: "sneakers", name: "Sneakers", dyed: true }, { id: "santa-boots", name: "Snow boots", christmas: true }], colors: DYES, color: "#ffffff" },
-  { slot: "bag", name: "Bag", items: [{ id: "backpack", name: "Backpack", dyed: true }, { id: "gift-sack", name: "Sack of gifts", christmas: true }], colors: DYES, color: "#f2a51f" },
+  { slot: "hat", name: "Hat", items: [{ id: "none", name: "No hat" }, { id: "santa-hat", name: "Santa hat", season: "christmas" }, { id: "lion-head", name: "Lion dance head", season: "lunar-new-year" }], colors: DYES, color: "#e23d3d" },
+  { slot: "top", name: "Top", items: [{ id: "hoodie", name: "Hoodie", dyed: true }, { id: "santa-coat", name: "Santa coat", season: "christmas" }, { id: "tang-jacket", name: "Tang jacket", season: "lunar-new-year" }], colors: DYES, color: "#e23d3d" },
+  { slot: "pants", name: "Pants", items: [{ id: "joggers", name: "Joggers", dyed: true }, { id: "santa-pants", name: "Santa pants", season: "christmas" }, { id: "lantern-pants", name: "Lantern pants", season: "lunar-new-year" }], colors: DYES, color: "#26345c" },
+  { slot: "shoes", name: "Shoes", items: [{ id: "sneakers", name: "Sneakers", dyed: true }, { id: "santa-boots", name: "Snow boots", season: "christmas" }, { id: "kungfu-shoes", name: "Kung fu shoes", season: "lunar-new-year" }], colors: DYES, color: "#ffffff" },
+  { slot: "bag", name: "Bag", items: [{ id: "backpack", name: "Backpack", dyed: true }, { id: "gift-sack", name: "Sack of gifts", season: "christmas" }, { id: "red-envelope", name: "Red envelope", season: "lunar-new-year" }], colors: DYES, color: "#f2a51f" },
   { slot: "skin", name: "Skin", items: [{ id: "skin", name: "Skin", dyed: true }], colors: SKINS, color: "#8d5a3b" },
   { slot: "hair", name: "Hair", items: [{ id: "short", name: "Short", dyed: true }], colors: HAIR_COLORS, color: "#23202e" },
 ];
@@ -86,8 +88,46 @@ export function plainOutfit(): Outfit {
   return forEachRack(({ items: [{ id }], color }) => ({ item: id, color, usual: id }));
 }
 
-function inSeason({ christmas }: Item, date: Date): boolean {
-  return !christmas || date.getMonth() === 11;
+/** New Year's day of the lunar calendar, as [year, month, day]. Add years before they run out. */
+const LUNAR_NEW_YEARS: ReadonlyArray<readonly [number, number, number]> = [
+  [2027, 2, 6],
+  [2028, 1, 26],
+  [2029, 2, 13],
+  [2030, 2, 3],
+  [2031, 1, 23],
+  [2032, 2, 11],
+  [2033, 1, 31],
+  [2034, 2, 19],
+  [2035, 2, 8],
+  [2036, 1, 28],
+];
+/** Two weeks before the day, and up to the Lantern Festival two weeks after it. */
+const LUNAR_DAYS = 14;
+
+const SEASONS: Record<Season, (date: Date) => boolean> = {
+  christmas: (date) => date.getMonth() === 11,
+  "lunar-new-year": (date) =>
+    LUNAR_NEW_YEARS.some(([year, month, day]) => {
+      const from = new Date(year, month - 1, day - LUNAR_DAYS);
+      const until = new Date(year, month - 1, day + LUNAR_DAYS + 1); // the start of the day after
+      return date >= from && date < until;
+    }),
+};
+
+function inSeason({ season }: Item, date: Date): boolean {
+  return !season || SEASONS[season](date);
+}
+
+/**
+ * The day that decides what hangs in the wardrobe. On a developer's computer and on
+ * preview deployments `?date=2027-02-06` in the address picks another one, to try
+ * clothes before their time.
+ */
+export function wardrobeDate(address: string, now = new Date()): Date {
+  const { hostname, searchParams } = new URL(address);
+  if (hostname !== "localhost" && !hostname.includes("-git-")) return now;
+  const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(searchParams.get("date") ?? "") ?? [];
+  return year ? new Date(Number(year), Number(month) - 1, Number(day), 12) : now;
 }
 
 /** What hangs on a rack on this day. */
@@ -105,7 +145,7 @@ export function lookOn(outfit: Outfit, date: Date): Look {
 
 export function withItem(outfit: Outfit, slot: Slot, item: Item): Outfit {
   const { color, usual } = outfit[slot];
-  return { ...outfit, [slot]: { item: item.id, color, usual: item.christmas ? usual : item.id } };
+  return { ...outfit, [slot]: { item: item.id, color, usual: item.season ? usual : item.id } };
 }
 
 export function withColor(outfit: Outfit, slot: Slot, color: string): Outfit {
@@ -138,7 +178,7 @@ export function loadOutfit(): Outfit {
   const plain = plainOutfit();
   return forEachRack(({ slot, items, colors }) => {
     const { item, color, usual } = saved?.[slot] ?? {};
-    const kept = items.find(({ id, christmas }) => id === usual && !christmas)?.id ?? plain[slot].usual;
+    const kept = items.find(({ id, season }) => id === usual && !season)?.id ?? plain[slot].usual;
     return {
       item: items.find(({ id }) => id === item)?.id ?? kept,
       color: colors.find(({ value }) => value === color)?.value ?? plain[slot].color,

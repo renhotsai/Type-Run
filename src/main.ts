@@ -23,7 +23,7 @@ import { mountSound, playEffect, restartMusic } from "./sound";
 import { Stage } from "./stage";
 import { rememberTutorial, tipAfter, tipAt, tutorialCourse, tutorialSeen } from "./tutorial";
 import { StartScreen, type EasyMode } from "./startScreen";
-import { loadOutfit, lookOn } from "./outfit";
+import { loadOutfit, lookOn, wardrobeDate } from "./outfit";
 import { WardrobeScene } from "./wardrobeScene";
 import { WardrobeScreen } from "./wardrobeScreen";
 
@@ -110,7 +110,7 @@ function showMenu(): void {
 
 /** The main menu, where every visit starts. */
 function openHome(): void {
-  stage?.runner.wear(lookOn(loadOutfit(), new Date()));
+  stage?.runner.wear(lookOn(loadOutfit(), wardrobeDate(location.href)));
   showMenu();
   startScreen.showHome(sharedSeed !== null);
 }
